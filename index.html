@@ -10,8 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=32"></script>
-<script src="cloud-api.js?v=32"></script>
+<script src="config.js?v=34"></script>
+<script src="cloud-api.js?v=34"></script>
 <style>
 /* ==========================================================================
    PAISAPAL v20 — PRIVATE BANKING FINTECH DESIGN SYSTEM
@@ -1017,6 +1017,23 @@ body[data-mode="simple"] .adv-only{display:none!important}
 .ob-choice.pri:hover{background:var(--accent-hover)}
 .ob-choice.pri .card-sub{color:rgba(255,255,255,.78)}
 @media(max-width:480px){.ob-seg{grid-template-columns:repeat(2,1fr)}.ob-in-row{grid-template-columns:1fr 1fr}}
+/* ===== v33 BUDGET ICONS, ACCORDION & SORT ===== */
+.ico-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:5px}
+.ico-btn{width:100%;aspect-ratio:1;border-radius:9px;border:1.5px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;transition:.12s}
+.ico-btn:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.ico-btn.sel{border-color:var(--accent);background:var(--accent);color:#fff;box-shadow:0 0 0 2px var(--accent-ring)}
+.bgt-chev{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:none;background:transparent;color:var(--muted);cursor:pointer;margin-right:3px;border-radius:5px;transition:transform .16s ease,color .12s;vertical-align:middle;padding:0}
+.bgt-chev:hover{color:var(--accent);background:var(--accent-soft)}
+.bgt-chev.open{transform:rotate(90deg);color:var(--accent)}
+.bgt-row-click{cursor:pointer}
+.bgt-sort-sel{padding:5px 8px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);color:var(--text-2);font-size:.76rem;font-weight:600;cursor:pointer;outline:none}
+.bgt-cf-pill{font-size:.66rem;font-weight:700;padding:1px 5px;border-radius:99px;margin-left:4px;background:var(--surface-2);color:var(--muted)}
+.bgt-cf-pill.pos{background:var(--emerald-soft);color:var(--emerald)}
+.bgt-cf-pill.neg{background:var(--rose-soft);color:var(--rose)}
+.bgt-micro.sav{background:rgba(13,148,136,.14);color:#0d9488;border-color:rgba(13,148,136,.32)}
+.mb-sys-note{display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 11px;margin-bottom:11px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--border);font-size:.76rem;color:var(--text-2);line-height:1.4}
+.mb-sys-note-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+@media(max-width:480px){.ico-grid{grid-template-columns:repeat(6,1fr)}}
 </style>
 </head>
 <body>
@@ -1345,7 +1362,14 @@ body[data-mode="simple"] .adv-only{display:none!important}
               <span>&middot; <span style="display:inline-block;width:2px;height:10px;background:var(--text);opacity:.6;vertical-align:middle;margin-right:3px"></span>Pace</span>
             </div>
           </div>
-          <div class="bgt-actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="bgt-actions" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <select id="bgt-sort" class="bgt-sort-sel" aria-label="Sort categories" onchange="UI.setBgtSort(this.value)">
+              <option value="default">Sort: Default</option>
+              <option value="amount">Amount: High &rarr; Low</option>
+              <option value="need">Need First</option>
+              <option value="az">Name: A &rarr; Z</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" id="btnToggleBgtSubs" onclick="UI.toggleAllBgtSubs()" title="Expand or collapse all subcategories">Expand</button>
             <div class="ms-wrap adv-only" id="cfWrap">
               <button class="btn btn-ghost btn-sm" id="cfBtn" onclick="UI.toggleCFMenu(event)">Carry Fwd ▾</button>
               <div class="ms-menu" id="cfMenu" onclick="event.stopPropagation()"></div>
@@ -1360,8 +1384,7 @@ body[data-mode="simple"] .adv-only{display:none!important}
           <table>
             <thead>
               <tr id="bgt-head-row">
-                <th>Category</th><th class="num">Base Budget</th><th class="num" id="bgt-th-cf">Carry-Fwd</th>
-                <th class="num">Effective Limit</th><th class="num">Spent</th><th class="num">Remaining</th><th>Status</th><th style="width:74px">Actions</th>
+                <th>Category</th><th class="num">Allocated</th><th class="num">Spent</th><th class="num">Remaining</th><th>Status</th><th style="width:74px">Actions</th>
               </tr>
             </thead>
             <tbody id="bgt-tbody"></tbody>
@@ -1814,10 +1837,22 @@ body[data-mode="simple"] .adv-only{display:none!important}
   <div class="modal" role="dialog" aria-modal="true" style="max-width:450px">
     <div class="m-hdr"><div><h3 id="mb-title">Budget Category</h3></div><button class="m-x" aria-label="Close" onclick="Modals.close('m-budget')">&times;</button></div>
     <div class="m-body">
+      <div class="mb-sys-note" id="mb-sys-note">
+        <span id="mb-sys-txt"></span>
+        <div class="mb-sys-note-acts">
+          <button type="button" class="btn btn-ghost btn-xs" id="mb-sys-jump" style="display:none"></button>
+          <button type="button" class="btn btn-ghost btn-xs" id="mb-reset-auto" style="display:none" onclick="Modals.resetSysBudget()">Reset to Auto</button>
+        </div>
+      </div>
       <div class="f-grid">
         <div class="fg"><label>Category</label><input type="text" id="mb-cat" placeholder="e.g. Bills"></div>
         <div class="fg"><label>Type</label><select id="mb-cls"><option value="Need">Need (Essential)</option><option value="Want">Want (Discretionary)</option></select></div>
-        <div class="fg"><label>Monthly Base Budget (&#8377;)</label><input type="number" id="mb-amt" min="0" step="1"></div>
+        <div class="fg"><label>Monthly Budget (&#8377;)</label><input type="number" id="mb-amt" min="0" step="1"></div>
+        <div class="fg full">
+          <label>Icon</label>
+          <input type="hidden" id="mb-icon" value="">
+          <div class="ico-grid" id="mb-icon-grid"></div>
+        </div>
         <div class="fg full adv-only"><label>Rollover Policy</label>
           <select id="mb-roll">
             <option value="">Follow global Carry Forward</option>
@@ -1826,7 +1861,7 @@ body[data-mode="simple"] .adv-only{display:none!important}
             <option value="rollover">Roll over surplus (e.g. Shopping / Travel)</option>
           </select>
         </div>
-        <div class="fg full">
+        <div class="fg full" id="mb-preset-toggle-wrap">
           <div class="toggle-row">
             <span style="font-size:.83rem;font-weight:600">Fixed Monthly Preset</span>
             <label class="switch"><input type="checkbox" id="mb-isp" onchange="el('mb-pwrap').style.display=this.checked?'grid':'none'"><span class="slider"></span></label>
@@ -1887,7 +1922,7 @@ body[data-mode="simple"] .adv-only{display:none!important}
 <!-- 5. Annual Sinking Fund Modal (Festivals, Insurance, School, Tax, Service) -->
 <div class="ov" id="m-event" onclick="if(event.target===this)Modals.close('m-event')">
   <div class="modal" role="dialog" aria-modal="true" style="max-width:420px">
-    <div class="m-hdr"><div><h3>Add Annual Sinking Fund</h3></div><button class="m-x" aria-label="Close" onclick="Modals.close('m-event')">&times;</button></div>
+    <div class="m-hdr"><div><h3 id="ev-title">Add Annual Sinking Fund</h3></div><button class="m-x" aria-label="Close" onclick="Modals.close('m-event')">&times;</button></div>
     <div class="m-body">
       <div class="fg" style="margin-bottom:10px"><label>Occasion / Bill Name</label><input type="text" id="ev-name" placeholder="e.g. Car Insurance / Diwali / School Fees"></div>
       <div class="f-grid" style="margin-bottom:10px">
@@ -2293,10 +2328,29 @@ const CAT_META = {
   'Annual Bills & Tax': { svg:'<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>', bg:'rgba(71,85,105,.13)', col:'#475569' },
   'Festivals & Birthdays': { svg:'<path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/>', bg:'rgba(180,83,9,.13)', col:'#b45309' },
   'Loans & EMIs': { svg:'<path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/>', bg:'rgba(71,85,105,.13)', col:'#475569' },
+  'Recurring Deposits': { svg:'<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
   'Debt Prepayment': { svg:'<polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/>', bg:'rgba(180,83,9,.13)', col:'#b45309' },
   Savings: { svg:'<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
   Transfer: { svg:'<path d="M17 1l4 4-4 4M3 11V9a4 4 0 014-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 01-4 4H3"/>', bg:'rgba(100,116,139,.13)', col:'#64748b' },
   Reconciliation: { svg:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>', bg:'rgba(100,116,139,.14)', col:'#475569' }
+};
+const CAT_ICON_LIST = {
+  utensils: { lbl:'Food', svg:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 002-2V2M7 2v20M21 15V2a5 5 0 00-5 5v6c0 1.1.9 2 2 2h3v7"/>', bg:'rgba(180,123,30,.14)', col:'#b47b1e' },
+  car:      { lbl:'Transport', svg:'<path d="M14 16H9m10 0h3v-3.15a1 1 0 00-.84-.99L16 11l-2.7-3.6a1 1 0 00-.8-.4H5.24a2 2 0 00-1.8 1.1l-.8 1.63A6 6 0 002 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>', bg:'rgba(15,76,58,.12)', col:'#0f4c3a' },
+  zap:      { lbl:'Bills', svg:'<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>', bg:'rgba(3,105,161,.12)', col:'#0369a1' },
+  bag:      { lbl:'Shopping', svg:'<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/>', bg:'rgba(159,18,57,.11)', col:'#9f1239' },
+  heart:    { lbl:'Health', svg:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>', bg:'rgba(190,18,60,.11)', col:'#be123c' },
+  home:     { lbl:'Home', svg:'<path d="M3 10l9-7 9 7v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>', bg:'rgba(15,76,58,.12)', col:'#0f4c3a' },
+  film:     { lbl:'Fun', svg:'<rect x="2" y="2" width="20" height="20" rx="2.18"/><path d="M7 2v20M17 2v20M2 12h20"/>', bg:'rgba(91,75,138,.12)', col:'#5b4b8a' },
+  book:     { lbl:'Education', svg:'<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>', bg:'rgba(3,105,161,.12)', col:'#0369a1' },
+  baby:     { lbl:'Baby', svg:'<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 005 0"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
+  plane:    { lbl:'Travel', svg:'<path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>', bg:'rgba(2,132,199,.12)', col:'#0284c7' },
+  shield:   { lbl:'Insurance', svg:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', bg:'rgba(4,120,87,.12)', col:'#047857' },
+  gift:     { lbl:'Gifts', svg:'<path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7"/>', bg:'rgba(180,83,9,.13)', col:'#b45309' },
+  dumbbell: { lbl:'Fitness', svg:'<path d="M6.5 6.5L17.5 17.5M3 10l4-4M17 14l4-4M5 12l-2-2M21 12l-2-2"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
+  laptop:   { lbl:'Tech', svg:'<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/>', bg:'rgba(71,85,105,.13)', col:'#475569' },
+  piggy:    { lbl:'Savings', svg:'<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
+  tag:      { lbl:'Other', svg:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>', bg:'rgba(100,116,139,.13)', col:'#64748b' }
 };
 const MS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSH = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -2438,6 +2492,7 @@ const Store = {
         monthlyIncomeTarget: 0,
         cfMode: 'off',
         cfTargets: [],
+        sysBudgetMeta: {},
         catViaMap: {},
         theme: (prefs.theme || (this.data && this.data.settings && this.data.settings.theme) || 'light'),
         palette: prefs.palette || 'forest',
@@ -2681,7 +2736,8 @@ const Ledger = {
     return { bank, cc };
   },
   loanStats(loan) {
-    const linked = Store.data.transactions.filter(t => t.type === 'Expense' && (t.loanId === loan.id || (t.category === 'Loans & EMIs' && (t.subCategory || '').toLowerCase() === (loan.name || '').toLowerCase())));
+    const sysLoansCat = (Store.data.settings && Store.data.settings.sysBudgetMeta && Store.data.settings.sysBudgetMeta.loans && Store.data.settings.sysBudgetMeta.loans.category) || 'Loans & EMIs';
+    const linked = Store.data.transactions.filter(t => t.type === 'Expense' && (t.loanId === loan.id || ((t.category === 'Loans & EMIs' || t.category === sysLoansCat) && (t.subCategory || '').toLowerCase() === (loan.name || '').toLowerCase())));
     const distinctMonths = new Set(linked.map(t => (t.date || '').slice(0, 7)).filter(Boolean)).size;
     const paidMonths = Math.min(loan.tenure, (Number(loan.basePaid) || 0) + distinctMonths);
     const remMonths = Math.max(0, loan.tenure - paidMonths);
@@ -2823,27 +2879,56 @@ const Ledger = {
   },
   effectiveBudgets(y, m) {
     const list = Store.data.budgets.map((b, idx) => ({ ...b, idx, system:false, rawRollover: b.rollover || '', rollover: b.rollover || 'reset' }));
+    const sysMap = (Store.data.settings && Store.data.settings.sysBudgetMeta) || {};
+    const makeSysRow = (sysKey, defaultCat, defaultCls, defaultRoll, sourceSubs, opts = {}) => {
+      const meta = sysMap[sysKey] || {};
+      const extraSubs = Array.isArray(meta.extraSubs) ? meta.extraSubs.filter(s => s && s.name).map(s => ({ name: s.name, amount: Number(s.amount) || 0 })) : [];
+      const subs = [...sourceSubs, ...extraSubs];
+      const autoAmt = subs.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const hasAmtOverride = meta.amount !== undefined && meta.amount !== null && meta.amount !== '';
+      const amount = hasAmtOverride ? Math.max(0, Number(meta.amount) || 0) : autoAmt;
+      if (autoAmt <= 0 && !hasAmtOverride && !extraSubs.length) return;
+      const rollVal = (meta.rollover !== undefined && meta.rollover !== '') ? meta.rollover : defaultRoll;
+      list.push({
+        category: meta.category || defaultCat,
+        defaultCategory: defaultCat,
+        cls: meta.cls || defaultCls,
+        icon: meta.icon || '',
+        amount,
+        autoAmt,
+        isPreset: !!opts.isPreset,
+        isSavings: !!opts.isSavings,
+        system: true,
+        sysKey,
+        isCustomized: Object.keys(meta).length > 0,
+        rawRollover: rollVal,
+        rollover: rollVal,
+        subs
+      });
+    };
+
     const activeLoans = Store.data.loans.filter(l => this.loanStats(l).remMonths > 0);
-    const emiTot = activeLoans.reduce((s, l) => s + l.emi, 0);
-    if (emiTot > 0) list.push({
-      category:'Loans & EMIs', cls:'Need', amount:emiTot, isPreset:true, system:true, rawRollover:'reset', rollover:'reset',
-      subs: activeLoans.map(l => ({ name: l.name, amount: Number(l.emi) || 0 }))
-    });
+    makeSysRow('loans', 'Loans & EMIs', 'Need', 'reset',
+      activeLoans.map(l => ({ name: l.name, amount: Number(l.emi) || 0, refType: 'loan', refId: l.id })),
+      { isPreset: true });
+
+    // Include active Recurring Deposits (RDs) as a committed Savings row (never inflates Expense totals!)
+    const activeRDs = Store.data.rds.filter(r => this.rdStats(r).remMonths > 0);
+    makeSysRow('rds', 'Recurring Deposits', 'Need', 'reset',
+      activeRDs.map(r => ({ name: r.name, amount: Number(r.amount) || 0, refType: 'rd', refId: r.id, rdId: r.id })),
+      { isPreset: true, isSavings: true });
+
     // Group annual sinking funds properly by kind — Insurance NEVER shows under Festivals!
     const evGroups = [
-      { category:'Insurance (Annual)', cls:'Need', filter: e => (e.kind || '') === 'Insurance' },
-      { category:'School Fees (Annual)', cls:'Need', filter: e => (e.kind || '') === 'School' },
-      { category:'Annual Bills & Tax', cls:'Need', filter: e => ['Tax','Service'].includes(e.kind || '') },
-      { category:'Festivals & Birthdays', cls:'Want', filter: e => !['Insurance','School','Tax','Service'].includes(e.kind || '') }
+      { sysKey:'ev_insurance', category:'Insurance (Annual)', cls:'Need', filter: e => (e.kind || '') === 'Insurance' },
+      { sysKey:'ev_school', category:'School Fees (Annual)', cls:'Need', filter: e => (e.kind || '') === 'School' },
+      { sysKey:'ev_tax', category:'Annual Bills & Tax', cls:'Need', filter: e => ['Tax','Service'].includes(e.kind || '') },
+      { sysKey:'ev_festival', category:'Festivals & Birthdays', cls:'Want', filter: e => !['Insurance','School','Tax','Service'].includes(e.kind || '') }
     ];
     evGroups.forEach(g => {
       const items = Store.data.events.filter(g.filter);
-      const moTot = Math.round(items.reduce((s, e) => s + (Number(e.amount) || 0), 0) / 12);
-      if (moTot > 0) list.push({
-        category: g.category, cls: g.cls, amount: moTot, isPreset:false, system:true,
-        rawRollover:'rollover', rollover:'rollover',
-        subs: items.map(e => ({ name: e.name, amount: Math.round((Number(e.amount) || 0) / 12) }))
-      });
+      makeSysRow(g.sysKey, g.category, g.cls, 'rollover',
+        items.map(e => ({ name: e.name, amount: Math.round((Number(e.amount) || 0) / 12), refType: 'event', refId: e.id })));
     });
 
     // Gather up to 3 prior cycles for cumulative per-category rollover
@@ -3037,8 +3122,39 @@ const UI = {
       if (btn) btn.innerHTML = this.isKpiHidden(k) ? eyeOff : eyeOpen;
     });
   },
+  bgtOpen: {},
+  toggleBgtOpen(cat) {
+    this.bgtOpen[cat] = !this.bgtOpen[cat];
+    Views.budget();
+  },
+  toggleAllBgtSubs() {
+    const withSubs = Ledger.effectiveBudgets(Store.year, Store.month).filter(b => b.subs && b.subs.length);
+    const anyClosed = withSubs.some(b => !this.bgtOpen[b.category]);
+    withSubs.forEach(b => { this.bgtOpen[b.category] = anyClosed; });
+    Views.budget();
+  },
+  setBgtSort(val) {
+    Store.savePrefs({ bgtSort: val || 'default' });
+    Views.budget();
+  },
   catBadge(cat) {
-    const m = CAT_META[cat] || { svg:'<circle cx="12" cy="12" r="4"/>', bg:'var(--surface-2)', col:'var(--muted)' };
+    const bObj = Store.data && Array.isArray(Store.data.budgets) ? Store.data.budgets.find(x => x.category === cat && x.icon) : null;
+    let sysIcon = '', sysDef = '';
+    const sysMap = (Store.data && Store.data.settings && Store.data.settings.sysBudgetMeta) || {};
+    const sysDefaults = {
+      loans:'Loans & EMIs', rds:'Recurring Deposits',
+      ev_insurance:'Insurance (Annual)', ev_school:'School Fees (Annual)',
+      ev_tax:'Annual Bills & Tax', ev_festival:'Festivals & Birthdays'
+    };
+    for (const [k, defName] of Object.entries(sysDefaults)) {
+      const sm = sysMap[k];
+      if ((sm && sm.category === cat) || defName === cat) {
+        if (sm && sm.icon) sysIcon = sm.icon;
+        sysDef = defName;
+        break;
+      }
+    }
+    const m = (bObj && CAT_ICON_LIST[bObj.icon]) || (sysIcon && CAT_ICON_LIST[sysIcon]) || CAT_META[cat] || (sysDef && CAT_META[sysDef]) || { svg:'<circle cx="12" cy="12" r="4"/>', bg:'var(--surface-2)', col:'var(--muted)' };
     return `<span class="cat-ico" style="background:${m.bg};color:${m.col}" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${m.svg}</svg></span>`;
   },
   fmtNoteWithTags(note) {
@@ -3275,7 +3391,7 @@ const Views = {
 
     const avail = a.inc - a.totExp - a.sav - upcomingFixed;
     const safeDay = Math.max(0, Math.round(avail / a.remDays));
-    const sumCats = a.bList.reduce((s, b) => s + b.eff, 0);
+    const sumCats = a.bList.filter(b => !b.isSavings).reduce((s, b) => s + b.eff, 0);
     const cap = Number(Store.data.settings.monthlyBudgetCap) || 0;
     const totBgt = cap > 0 ? cap : sumCats;
     const bgtUsed = a.totExp;
@@ -3636,18 +3752,37 @@ const Views = {
 
   budget() {
     const a = Analytics.inspect(Store.year, Store.month);
+    const sortMode = Store.loadPrefs().bgtSort || 'default';
+    if (el('bgt-sort')) el('bgt-sort').value = sortMode;
+
+    // Measure actual RD deposits separately so Recurring Deposits never distort Expense totals
+    const rdRow = a.bList.find(b => b.isSavings);
+    const rdCatName = rdRow ? rdRow.category : 'Recurring Deposits';
+    const rdSubSpent = {};
+    const rdTotalSpent = a.tx.filter(t => t.type === 'Savings').reduce((s, t) => {
+      const hitRD = Store.data.rds.find(r => (t.rdId && t.rdId === r.id) || (t.subCategory && t.subCategory.toLowerCase() === (r.name || '').toLowerCase()));
+      if (hitRD) {
+        const key = `${rdCatName}|${hitRD.name.toLowerCase()}`;
+        rdSubSpent[key] = (rdSubSpent[key] || 0) + (Number(t.amount) || 0);
+        return s + (Number(t.amount) || 0);
+      }
+      return s;
+    }, 0);
+    const spentOf = b => b.isSavings ? rdTotalSpent : (a.catTot[b.category] || 0);
+
+    const sumExpCats = a.bList.filter(b => !b.isSavings).reduce((s, b) => s + b.eff, 0);
     const sumCats = a.bList.reduce((s, b) => s + b.eff, 0);
     const cap = Number(Store.data.settings.monthlyBudgetCap) || 0;
     const tot = cap > 0 ? cap : sumCats;
-    const used = a.totExp;
+    const used = a.totExp + rdTotalSpent;
     const pct = tot > 0 ? Math.round(used / tot * 100) : 0;
     const col = pct > 95 ? 'var(--rose)' : pct > 75 ? 'var(--amber)' : 'var(--emerald)';
 
     const cyc = Ledger.cycle(Store.year, Store.month);
-    // Pay-Yourself-First Zero-Based Waterfall
+    // Pay-Yourself-First Zero-Based Waterfall (excludes RD from Fixed/EMI so Sav/RD never double-counts!)
     const wfInc = a.inc;
-    const wfFixed = a.bList.filter(b => b.isPreset).reduce((s, b) => s + b.eff, 0);
-    const wfSav = a.sav || Store.data.rds.filter(r => Ledger.rdStats(r).remMonths > 0).reduce((s, r) => s + r.amount, 0);
+    const wfFixed = a.bList.filter(b => b.isPreset && !b.isSavings).reduce((s, b) => s + b.eff, 0);
+    const wfSav = Math.max(a.sav, Store.data.rds.filter(r => Ledger.rdStats(r).remMonths > 0).reduce((s, r) => s + (Number(r.amount) || 0), 0));
     const wfSink = Ledger.festivalMonthly();
     const wfVar = a.bList.filter(b => !b.isPreset && !b.system).reduce((s, b) => s + b.eff, 0);
     const wfTot = Math.max(1, wfInc || (wfFixed + wfSav + wfSink + wfVar));
@@ -3659,9 +3794,9 @@ const Views = {
       </div>
       <div class="prog"><div class="prog-f" style="width:${Math.min(pct,100)}%;background:${col}"></div></div>
       <div class="bgt-stat-row">
-        <div class="bgt-stat-box"><div class="l">Limit</div><div class="v tnum">${UI.mask(UI.inr(tot))}</div></div>
-        <div class="bgt-stat-box"><div class="l">Spent</div><div class="v tnum" style="color:var(--rose)">${UI.mask(UI.inr(used))}</div></div>
-        <div class="bgt-stat-box"><div class="l">Left</div><div class="v tnum" style="color:${tot-used<0?'var(--rose)':'var(--emerald)'}">${UI.mask(UI.inr(tot - used))}</div></div>
+        <div class="bgt-stat-box"><div class="l">Allocated</div><div class="v tnum">${UI.mask(UI.inr(tot))}</div></div>
+        <div class="bgt-stat-box"><div class="l">Spent / RD</div><div class="v tnum" style="color:var(--rose)">${UI.mask(UI.inr(used))}</div></div>
+        <div class="bgt-stat-box"><div class="l">Remaining</div><div class="v tnum" style="color:${tot-used<0?'var(--rose)':'var(--emerald)'}">${UI.mask(UI.inr(tot - used))}</div></div>
       </div>
       <div style="margin:6px 0 10px">
         <div class="wf-bar" title="Pay-Yourself-First Allocation Waterfall">
@@ -3679,7 +3814,7 @@ const Views = {
         </div>
       </div>
       <div class="bgt-cap-row">
-        <span>${cap > 0 ? (cap - sumCats >= 0 ? `Unallocated: <strong style="color:var(--emerald)">${UI.mask(UI.inr(cap - sumCats))}</strong>` : `<strong style="color:var(--rose)">Over cap by ${UI.mask(UI.inr(sumCats - cap))}</strong>`) : 'Cap: Auto-summed'}${Ledger.sweepSurplus(Store.year, Store.month) > 0 ? ` &middot; <span style="color:var(--emerald)">Swept <strong>${UI.mask(UI.inr(Ledger.sweepSurplus(Store.year, Store.month)))}</strong></span> <button type="button" class="btn btn-ghost btn-xs" style="margin-left:4px" onclick="Actions.transferSweptSurplus()">Move to Savings</button>` : ''}</span>
+        <span>${cap > 0 ? (cap - sumCats >= 0 ? `Unallocated: <strong style="color:var(--emerald)">${UI.mask(UI.inr(cap - sumCats))}</strong>` : `<strong style="color:var(--rose)">Over cap by ${UI.mask(UI.inr(sumCats - cap))}</strong>`) : `Cap: Auto-summed (${UI.mask(UI.inr(sumExpCats))} exp + RD)`}${Ledger.sweepSurplus(Store.year, Store.month) > 0 ? ` &middot; <span style="color:var(--emerald)">Swept <strong>${UI.mask(UI.inr(Ledger.sweepSurplus(Store.year, Store.month)))}</strong></span> <button type="button" class="btn btn-ghost btn-xs" style="margin-left:4px" onclick="Actions.transferSweptSurplus()">Move to Savings</button>` : ''}</span>
         <div style="display:flex;align-items:center;gap:6px">
           <span>Set Cap (₹):</span>
           <input type="number" style="width:104px;padding:4px 8px;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);font-size:.8rem;font-weight:700" value="${cap || ''}" placeholder="${sumCats}" onchange="Store.data.settings.monthlyBudgetCap=Number(this.value)||0;Store.save();App.render()">
@@ -3713,45 +3848,65 @@ const Views = {
           return `<label class="ms-opt" title="${locked ? 'Excluded because rollover policy is set to ' + b.rollover : 'Included in global carry-forward'}"><input type="checkbox" ${tgts.includes(b.category)?'checked':''} onchange="Actions.toggleCF(${escJs(b.category)},this.checked)"><span>${esc(b.category)}${locked ? ` <span class="sub-inline">(${esc(b.rollover)})</span>` : ''}</span></label>`;
         }).join('')}</div>` : ''}`;
 
-    const showCF = (mode === 'categories' && tgts.length > 0);
+    // Sort categories according to user preference
+    const sortedList = [...a.bList];
+    if (sortMode === 'amount') sortedList.sort((x, y) => (y.eff || 0) - (x.eff || 0));
+    else if (sortMode === 'need') sortedList.sort((x, y) => ((x.cls === 'Want' ? 1 : 0) - (y.cls === 'Want' ? 1 : 0)) || ((y.eff || 0) - (x.eff || 0)));
+    else if (sortMode === 'az') sortedList.sort((x, y) => String(x.category || '').localeCompare(String(y.category || '')));
+
+    const withSubs = sortedList.filter(b => b.subs && b.subs.length);
+    const anyClosed = withSubs.some(b => !UI.bgtOpen[b.category]);
+    if (el('btnToggleBgtSubs')) {
+      el('btnToggleBgtSubs').style.display = withSubs.length ? 'inline-flex' : 'none';
+      el('btnToggleBgtSubs').textContent = anyClosed ? 'Expand' : 'Collapse';
+    }
+
     const pacePct = Math.min(100, Math.max(0, Math.round(a.elapsed / a.totalDays * 100)));
     const paceTitle = `Cycle pace: ${pacePct}% (Day ${a.elapsed}/${a.totalDays})`;
     const bgtCats = new Set(a.bList.map(b => b.category));
     const unbgtEntries = Object.entries(a.catTot).filter(([cat, amt]) => !bgtCats.has(cat) && amt > 0);
     const unbgtTotal = unbgtEntries.reduce((s, [, amt]) => s + amt, 0);
     const unbgtSub = unbgtEntries.map(([c]) => c).join(', ');
-    el('bgt-th-cf').style.display = showCF ? '' : 'none';
-    el('bgt-tbody').innerHTML = a.bList.map(b => {
-      const sp = a.catTot[b.category] || 0, p = b.eff > 0 ? Math.round(sp / b.eff * 100) : (sp > 0 ? 100 : 0);
-      const barCol = p > 100 || (!b.eff && sp > 0) ? 'var(--rose)' : p > 75 ? 'var(--amber)' : 'var(--emerald)';
-      const subRows = (b.subs || []).map(s => {
-        const ssp = a.subCatTot[`${b.category}|${s.name.toLowerCase()}`] || 0;
+    const subSpentVal = (b, s) => {
+      const key = `${b.category}|${s.name.toLowerCase()}`;
+      return b.isSavings ? (rdSubSpent[key] || 0) : (a.subCatTot[key] || 0);
+    };
+
+    el('bgt-tbody').innerHTML = sortedList.map(b => {
+      const sp = spentOf(b), p = b.eff > 0 ? Math.round(sp / b.eff * 100) : (sp > 0 ? 100 : 0);
+      const barCol = b.isSavings ? (p >= 100 ? 'var(--emerald)' : 'var(--teal)') : (p > 100 || (!b.eff && sp > 0) ? 'var(--rose)' : p > 75 ? 'var(--amber)' : 'var(--emerald)');
+      const hasSubs = !!(b.subs && b.subs.length);
+      const isOpen = hasSubs && !!UI.bgtOpen[b.category];
+      const cfBadge = b.cfAdj ? `<span class="bgt-cf-pill ${b.cfAdj > 0 ? 'pos' : 'neg'}" title="Carry-forward / rollover adjustment">${b.cfAdj > 0 ? '+' : ''}${UI.mask(UI.inr(b.cfAdj))}</span>` : '';
+      const badge = b.isSavings ? '<span class="bgt-micro sav" title="Savings commitment (RD)">S</span>' : (b.isPreset ? '<span class="bgt-micro fix" title="Fixed monthly preset">P</span>' : '') + (b.system ? '<span class="bgt-micro auto" title="Auto-synced from Loans / Sinking Funds">A</span>' : '');
+      const chev = hasSubs
+        ? `<button type="button" class="bgt-chev ${isOpen ? 'open' : ''}" aria-label="Toggle subcategories" onclick="event.stopPropagation();UI.toggleBgtOpen(${escJs(b.category)})">&#9656;</button>`
+        : `<span style="display:inline-block;width:21px"></span>`;
+      const subRows = isOpen ? b.subs.map(s => {
+        const ssp = subSpentVal(b, s);
         const spct = s.amount > 0 ? Math.round(ssp / s.amount * 100) : (ssp > 0 ? 100 : 0);
         return `<tr class="sub-bgt-row">
           <td><span class="sub-bgt-name">&lfloor; ${esc(s.name)}</span></td>
           <td class="num">${UI.mask(UI.inr(s.amount))}</td>
-          ${showCF ? '<td class="num">—</td>' : ''}
-          <td class="num">${UI.mask(UI.inr(s.amount))}</td>
           <td class="num">${UI.mask(UI.inr(ssp))}</td>
           <td class="num" style="color:${s.amount-ssp<0?'var(--rose)':'var(--emerald)'}">${UI.mask(UI.inr(s.amount - ssp))}</td>
-          <td><span class="tag ${spct>100||(!s.amount&&ssp>0)?'t-over':spct>75?'t-warn':'t-ok'}">${!s.amount&&ssp>0?'Over':spct+'%'}</span></td>
+          <td><span class="tag ${b.isSavings?(spct>=100?'t-ok':'t-warn'):(spct>100||(!s.amount&&ssp>0)?'t-over':spct>75?'t-warn':'t-ok')}">${!s.amount&&ssp>0?'Over':spct+'%'}</span></td>
           <td></td>
         </tr>`;
-      }).join('');
-      return `<tr>
-        <td>${UI.catBadge(b.category)}<strong>${esc(b.category)}</strong><span class="nw-dot ${b.cls==='Want'?'want':''}" title="${esc(b.cls||'Need')}"></span>${b.isPreset ? '<span class="bgt-micro fix" title="Fixed monthly preset">P</span>' : ''}${b.system ? '<span class="bgt-micro auto" title="Auto-synced from Loans / Sinking Funds">A</span>' : ''}${b.rollover==='rollover'?'<span class="bgt-micro roll adv-only" title="Rolls over surplus monthly">&#8635;</span>':b.rollover==='sweep'?'<span class="bgt-micro auto adv-only" title="Sweeps surplus to Savings">&#8599;</span>':''}</td>
-        <td class="num">${UI.mask(UI.inr(b.amount))}</td>
-        ${showCF ? `<td class="num" style="font-weight:700;color:${b.cfAdj>0?'var(--emerald)':b.cfAdj<0?'var(--rose)':'var(--muted)'}">${b.cfAdj?UI.mask((b.cfAdj>0?'+':'')+UI.inr(b.cfAdj)):'—'}</td>` : ''}
-        <td class="num"><strong>${UI.mask(UI.inr(b.eff))}</strong></td>
+      }).join('') : '';
+      const statusTag = b.isSavings
+        ? `<span class="tag ${p>=100?'t-ok':'t-warn'}">${p>=100?'Done':p+'%'}</span>`
+        : `<span class="tag ${p>100||(!b.eff&&sp>0)?'t-over':p>75?'t-warn':'t-ok'}">${!b.eff&&sp>0?'Over':p+'%'}</span>`;
+      return `<tr class="${hasSubs ? 'bgt-row-click' : ''}" ${hasSubs ? `onclick="UI.toggleBgtOpen(${escJs(b.category)})"` : ''}>
+        <td>${chev}${UI.catBadge(b.category)}<strong>${esc(b.category)}</strong><span class="nw-dot ${b.cls==='Want'?'want':''}" title="${esc(b.cls||'Need')}"></span>${badge}${b.rollover==='rollover'?'<span class="bgt-micro roll adv-only" title="Rolls over surplus monthly">&#8635;</span>':b.rollover==='sweep'?'<span class="bgt-micro auto adv-only" title="Sweeps surplus to Savings">&#8599;</span>':''}</td>
+        <td class="num"><strong>${UI.mask(UI.inr(b.eff))}</strong>${cfBadge}</td>
         <td class="num">${UI.mask(UI.inr(sp))}</td>
-        <td class="num" style="font-weight:700;color:${b.eff-sp<0?'var(--rose)':'var(--emerald)'}">${UI.mask(UI.inr(b.eff - sp))}</td>
-        <td title="${paceTitle}"><div class="pace-bar-inline"><div class="prog-wrap"><div class="prog"><div class="prog-f" style="width:${Math.min(p,100)}%;background:${barCol}"></div></div>${!b.isPreset ? `<span class="pace-tick" style="left:${pacePct}%"></span>` : ''}</div><span class="tag ${p>100||(!b.eff&&sp>0)?'t-over':p>75?'t-warn':'t-ok'}">${!b.eff&&sp>0?'Over':p+'%'}</span></div></td>
-        <td style="white-space:nowrap">${!b.system ? `<button class="act-btn" onclick="Modals.openBudget(${b.idx})" aria-label="Edit budget">${ICONS.edit}</button><button class="act-btn del" onclick="Actions.delBudget(${b.idx})" aria-label="Delete budget">${ICONS.trash}</button>` : ''}</td>
+        <td class="num" style="font-weight:700;color:${!b.isSavings&&b.eff-sp<0?'var(--rose)':'var(--emerald)'}">${UI.mask(UI.inr(b.eff - sp))}</td>
+        <td title="${paceTitle}"><div class="pace-bar-inline"><div class="prog-wrap"><div class="prog"><div class="prog-f" style="width:${Math.min(p,100)}%;background:${barCol}"></div></div>${!b.isPreset ? `<span class="pace-tick" style="left:${pacePct}%"></span>` : ''}</div>${statusTag}</div></td>
+        <td style="white-space:nowrap" onclick="event.stopPropagation()">${b.system ? `<button class="act-btn" onclick="Modals.openBudget(null,${escJs(b.sysKey)})" aria-label="Edit budget">${ICONS.edit}</button>` : `<button class="act-btn" onclick="Modals.openBudget(${b.idx})" aria-label="Edit budget">${ICONS.edit}</button><button class="act-btn del" onclick="Actions.delBudget(${b.idx})" aria-label="Delete budget">${ICONS.trash}</button>`}</td>
       </tr>${subRows}`;
     }).join('') + (unbgtTotal > 0 ? `<tr class="unbgt-row" style="cursor:pointer" onclick="Router.go('transactions',{type:'Expense'})">
-      <td>Unbudgeted <span class="sub-inline">(${esc(unbgtSub)})</span></td>
-      <td class="num">${UI.mask(UI.inr(0))}</td>
-      ${showCF ? '<td class="num">—</td>' : ''}
+      <td><span style="display:inline-block;width:21px"></span>Unbudgeted <span class="sub-inline">(${esc(unbgtSub)})</span></td>
       <td class="num">${UI.mask(UI.inr(0))}</td>
       <td class="num">${UI.mask(UI.inr(unbgtTotal))}</td>
       <td class="num">${UI.mask(UI.inr(-unbgtTotal))}</td>
@@ -3759,28 +3914,31 @@ const Views = {
       <td></td>
     </tr>` : '');
 
-    el('bgt-mob-list').innerHTML = a.bList.map(b => {
-      const sp = a.catTot[b.category] || 0, p = b.eff > 0 ? Math.round(sp / b.eff * 100) : (sp > 0 ? 100 : 0);
-      const barCol = p > 100 || (!b.eff && sp > 0) ? 'var(--rose)' : p > 75 ? 'var(--amber)' : 'var(--emerald)';
-      const subMob = (b.subs && b.subs.length) ? `<div class="sub-bgt-mob">${b.subs.map(s => {
-        const ssp = a.subCatTot[`${b.category}|${s.name.toLowerCase()}`] || 0;
+    el('bgt-mob-list').innerHTML = sortedList.map(b => {
+      const sp = spentOf(b), p = b.eff > 0 ? Math.round(sp / b.eff * 100) : (sp > 0 ? 100 : 0);
+      const barCol = b.isSavings ? (p >= 100 ? 'var(--emerald)' : 'var(--teal)') : (p > 100 || (!b.eff && sp > 0) ? 'var(--rose)' : p > 75 ? 'var(--amber)' : 'var(--emerald)');
+      const hasSubs = !!(b.subs && b.subs.length);
+      const isOpen = hasSubs && !!UI.bgtOpen[b.category];
+      const badge = b.isSavings ? '<span class="bgt-micro sav">S</span>' : (b.isPreset ? '<span class="bgt-micro fix">P</span>' : '') + (b.system ? '<span class="bgt-micro auto">A</span>' : '');
+      const subMob = isOpen ? `<div class="sub-bgt-mob">${b.subs.map(s => {
+        const ssp = subSpentVal(b, s);
         const spct = s.amount > 0 ? Math.round(ssp / s.amount * 100) : (ssp > 0 ? 100 : 0);
         return `<div class="sub-bgt-m-item">
           <span>&lfloor; ${esc(s.name)}</span>
-          <span class="tnum">${UI.mask(UI.inr(ssp))} / ${UI.mask(UI.inr(s.amount))} <span class="tag ${spct>100||(!s.amount&&ssp>0)?'t-over':spct>75?'t-warn':'t-ok'}" style="margin-left:4px">${!s.amount&&ssp>0?'Over':spct+'%'}</span></span>
+          <span class="tnum">${UI.mask(UI.inr(ssp))} / ${UI.mask(UI.inr(s.amount))} <span class="tag ${b.isSavings?(spct>=100?'t-ok':'t-warn'):(spct>100||(!s.amount&&ssp>0)?'t-over':spct>75?'t-warn':'t-ok')}" style="margin-left:4px">${!s.amount&&ssp>0?'Over':spct+'%'}</span></span>
         </div>`;
       }).join('')}</div>` : '';
       return `<div class="bgt-m-card">
-        <div class="bgt-m-top">
-          <div>${UI.catBadge(b.category)}<strong>${esc(b.category)}</strong><span class="nw-dot ${b.cls==='Want'?'want':''}" title="${esc(b.cls||'Need')}"></span>${b.isPreset ? '<span class="bgt-micro fix" title="Fixed preset">P</span>' : ''}${b.system ? '<span class="bgt-micro auto" title="Auto-synced">A</span>' : ''}${b.rollover==='rollover'?'<span class="bgt-micro roll adv-only" title="Rollover">&#8635;</span>':b.rollover==='sweep'?'<span class="bgt-micro auto adv-only" title="Sweep">&#8599;</span>':''}</div>
-          <span class="tag ${p>100||(!b.eff&&sp>0)?'t-over':p>75?'t-warn':'t-ok'}">${!b.eff&&sp>0?'Over':p+'%'}</span>
+        <div class="bgt-m-top" ${hasSubs ? `style="cursor:pointer" onclick="UI.toggleBgtOpen(${escJs(b.category)})"` : ''}>
+          <div>${hasSubs ? `<button type="button" class="bgt-chev ${isOpen ? 'open' : ''}" aria-label="Toggle subcategories">&#9656;</button>` : ''}${UI.catBadge(b.category)}<strong>${esc(b.category)}</strong><span class="nw-dot ${b.cls==='Want'?'want':''}" title="${esc(b.cls||'Need')}"></span>${badge}</div>
+          <span class="tag ${b.isSavings?(p>=100?'t-ok':'t-warn'):(p>100||(!b.eff&&sp>0)?'t-over':p>75?'t-warn':'t-ok')}">${b.isSavings&&p>=100?'Done':(!b.eff&&sp>0?'Over':p+'%')}</span>
         </div>
         <div class="prog-wrap" title="${paceTitle}"><div class="prog"><div class="prog-f" style="width:${Math.min(p,100)}%;background:${barCol}"></div></div>${!b.isPreset ? `<span class="pace-tick" style="left:${pacePct}%"></span>` : ''}</div>
         <div class="bgt-m-meta">
-          <span>Spent <strong>${UI.mask(UI.inr(sp))}</strong> / ${UI.mask(UI.inr(b.eff))}${b.cfAdj?` (CF ${UI.mask((b.cfAdj>0?'+':'')+UI.inr(b.cfAdj))})`:''}</span>
+          <span>${b.isSavings?'Deposited':'Spent'} <strong>${UI.mask(UI.inr(sp))}</strong> / ${UI.mask(UI.inr(b.eff))}</span>
           <div style="display:flex;align-items:center;gap:6px">
-            <strong style="color:${b.eff-sp<0?'var(--rose)':'var(--emerald)'}">${UI.mask(UI.inr(b.eff-sp))}</strong>
-            ${!b.system ? `<button class="act-btn" onclick="Modals.openBudget(${b.idx})" aria-label="Edit budget">${ICONS.edit}</button><button class="act-btn del" onclick="Actions.delBudget(${b.idx})" aria-label="Delete budget">${ICONS.trash}</button>` : ''}
+            <strong style="color:${!b.isSavings&&b.eff-sp<0?'var(--rose)':'var(--emerald)'}">${UI.mask(UI.inr(b.eff-sp))}</strong>
+            ${b.system ? `<button class="act-btn" onclick="Modals.openBudget(null,${escJs(b.sysKey)})" aria-label="Edit budget">${ICONS.edit}</button>` : `<button class="act-btn" onclick="Modals.openBudget(${b.idx})" aria-label="Edit budget">${ICONS.edit}</button><button class="act-btn del" onclick="Actions.delBudget(${b.idx})" aria-label="Delete budget">${ICONS.trash}</button>`}
           </div>
         </div>${subMob}
       </div>`;
@@ -3795,10 +3953,10 @@ const Views = {
     UI.chart('ch-bgt', {
       type: 'bar',
       data: {
-        labels: a.bList.map(b => b.category),
+        labels: sortedList.map(b => b.category),
         datasets: [
-          { label:'Budget', data:a.bList.map(b => b.eff), backgroundColor: bc.accent + '33', borderRadius:4 },
-          { label:'Actual', data:a.bList.map(b => a.catTot[b.category] || 0), backgroundColor:a.bList.map(b => (a.catTot[b.category]||0) > b.eff ? bc.rose : bc.accent), borderRadius:4 }
+          { label:'Allocated', data:sortedList.map(b => b.eff), backgroundColor: bc.accent + '33', borderRadius:4 },
+          { label:'Actual', data:sortedList.map(b => spentOf(b)), backgroundColor:sortedList.map(b => b.isSavings ? (spentOf(b) >= b.eff ? bc.emerald : '#0d9488') : (spentOf(b) > b.eff ? bc.rose : bc.accent)), borderRadius:4 }
         ]
       },
       options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, scales:{ x:{beginAtZero:true}, y:{grid:{display:false}} } }
@@ -3810,7 +3968,10 @@ const Views = {
       <div class="fest-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
           <strong style="font-size:.83rem">${esc(e.name)}</strong>
-          <button class="act-btn del" onclick="Actions.delEvent(${escJs(e.id)})" aria-label="Delete sinking fund">${ICONS.trash}</button>
+          <div style="display:flex;align-items:center;gap:2px">
+            <button class="act-btn" onclick="Modals.openEvent(${escJs(e.id)})" aria-label="Edit sinking fund">${ICONS.edit}</button>
+            <button class="act-btn del" onclick="Actions.delEvent(${escJs(e.id)})" aria-label="Delete sinking fund">${ICONS.trash}</button>
+          </div>
         </div>
         <div class="card-sub"><span class="tag t-neu" style="margin-right:4px">${esc(e.kind||'Festival')}</span>${MS[e.month]} · ${UI.mask(UI.inr(e.amount))}/yr</div>
         <div style="font-size:.76rem;font-weight:700;color:var(--accent);margin-top:4px">${UI.mask(UI.inr(Math.round(e.amount/12)))}/mo</div>
@@ -3997,7 +4158,7 @@ const Views = {
 
 /* ---------- 8. MODALS CONTROLLER (with Preset Reset Fix!) ---------- */
 const Modals = {
-  txnType:'Expense', editTxnId:null, editBgtIdx:null, editAccId:null, editCCName:null, editLoanId:null, editRdId:null, recCtx:null,
+  txnType:'Expense', editTxnId:null, editBgtIdx:null, editSysKey:null, editEventId:null, editAccId:null, editCCName:null, editLoanId:null, editRdId:null, recCtx:null,
   isPresetAutoFilled: false,
   open(id) { el(id).classList.add('open'); },
   close(id) { el(id).classList.remove('open'); },
@@ -4356,26 +4517,100 @@ const Modals = {
       el('s-cyc-preview').innerHTML = `<strong>${MS[Store.month]} ${Store.year} Window:</strong> ${DateUtil.pretty(s)} &rarr; ${DateUtil.pretty(e)} (${days} days)`;
     }
   },
-  openBudget(idx = null) {
-    this.editBgtIdx = idx;
+  renderBudgetIconGrid(selected = '') {
+    const grid = el('mb-icon-grid'); if (!grid) return;
+    grid.innerHTML = Object.entries(CAT_ICON_LIST).map(([key, ic]) =>
+      `<button type="button" class="ico-btn ${selected === key ? 'sel' : ''}" title="${esc(ic.lbl)}" aria-label="${esc(ic.lbl)}" onclick="Modals.pickBudgetIcon(${escJs(key)})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic.svg}</svg></button>`
+    ).join('');
+  },
+  pickBudgetIcon(key) {
+    if (el('mb-icon')) el('mb-icon').value = key;
+    this.renderBudgetIconGrid(key);
+  },
+  openBudget(idx = null, sysKey = null) {
+    this.editBgtIdx = sysKey ? null : idx;
+    this.editSysKey = sysKey || null;
     const vias = [...Store.data.accounts.map(a => a.id), ...Store.data.creditCards.map(c => c.name)];
     el('mb-pvia').innerHTML = vias.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
-    const b = idx !== null ? Store.data.budgets[idx] : { category:'', cls:'Need', amount:'', rollover:'', isPreset:false, presetSub:'', presetVia:Store.primaryBank(), subs:[] };
+    const sysNote = el('mb-sys-note');
+    const sysJump = el('mb-sys-jump');
+    const sysReset = el('mb-reset-auto');
+    const pToggle = el('mb-preset-toggle-wrap');
+    let b;
+    if (sysKey) {
+      b = Ledger.effectiveBudgets(Store.year, Store.month).find(x => x.sysKey === sysKey);
+      if (!b) { UI.toast('Category not found', 'err'); return; }
+      if (el('mb-title')) el('mb-title').textContent = `Edit ${b.category}`;
+      if (sysNote) {
+        const srcTxt = sysKey === 'loans'
+          ? 'Synced from active Loans in Accounts. Edit name, icon, limit, or EMIs here.'
+          : sysKey === 'rds'
+          ? 'Synced from active RDs in Accounts. Edit name, icon, limit, or deposits here.'
+          : 'Synced from Annual Sinking Funds. Items update monthly reserves (amount × 12).';
+        el('mb-sys-txt').textContent = srcTxt;
+        sysNote.style.display = 'flex';
+      }
+      if (sysJump) {
+        if (sysKey === 'loans' || sysKey === 'rds') {
+          sysJump.textContent = 'Accounts →';
+          sysJump.style.display = 'inline-flex';
+          sysJump.onclick = () => { Modals.close('m-budget'); Router.go('accounts'); };
+        } else {
+          sysJump.style.display = 'none';
+        }
+      }
+      if (sysReset) sysReset.style.display = b.isCustomized ? 'inline-flex' : 'none';
+      if (pToggle) pToggle.style.display = 'none';
+      el('mb-pwrap').style.display = 'none';
+    } else {
+      b = idx !== null ? Store.data.budgets[idx] : { category:'', cls:'Need', amount:'', rollover:'', icon:'', isPreset:false, presetSub:'', presetVia:Store.primaryBank(), subs:[] };
+      if (el('mb-title')) el('mb-title').textContent = idx !== null ? 'Edit Budget Category' : 'Add Budget Category';
+      if (sysNote) sysNote.style.display = 'none';
+      if (pToggle) pToggle.style.display = 'block';
+      el('mb-pwrap').style.display = b.isPreset ? 'grid' : 'none';
+    }
     el('mb-cat').value = b.category; el('mb-cls').value = b.cls; el('mb-amt').value = b.amount;
-    if (el('mb-roll')) el('mb-roll').value = b.rollover || '';
-    el('mb-isp').checked = !!b.isPreset; el('mb-psub').value = b.presetSub || ''; el('mb-pvia').value = b.presetVia || Store.primaryBank();
-    el('mb-pwrap').style.display = b.isPreset ? 'grid' : 'none';
+    if (el('mb-roll')) el('mb-roll').value = sysKey ? (b.rawRollover || '') : (b.rollover || '');
+    if (el('mb-icon')) el('mb-icon').value = b.icon || '';
+    this.renderBudgetIconGrid(b.icon || '');
+    el('mb-isp').checked = !sysKey && !!b.isPreset; el('mb-psub').value = b.presetSub || ''; el('mb-pvia').value = b.presetVia || Store.primaryBank();
     el('mb-subs-list').innerHTML = '';
-    (b.subs || []).forEach(s => this.addBudgetSubRow(s.name, s.amount));
+    (b.subs || []).forEach(s => this.addBudgetSubRow(s.name, s.amount, s.refType || '', s.refId || ''));
     this.syncBudgetSubSum();
     this.open('m-budget');
   },
-  addBudgetSubRow(name = '', amount = '') {
+  resetSysBudget() {
+    if (!this.editSysKey) return;
+    const sk = this.editSysKey;
+    if (Store.data.settings.sysBudgetMeta && Store.data.settings.sysBudgetMeta[sk]) {
+      const oldMeta = Store.data.settings.sysBudgetMeta[sk];
+      const sysDefaults = {
+        loans:'Loans & EMIs', rds:'Recurring Deposits',
+        ev_insurance:'Insurance (Annual)', ev_school:'School Fees (Annual)',
+        ev_tax:'Annual Bills & Tax', ev_festival:'Festivals & Birthdays'
+      };
+      const defCat = sysDefaults[sk];
+      if (oldMeta.category && defCat && oldMeta.category !== defCat) {
+        Store.data.transactions.forEach(t => { if (t.category === oldMeta.category) t.category = defCat; });
+        Store.data.settings.cfTargets = (Store.data.settings.cfTargets || []).map(c => c === oldMeta.category ? defCat : c);
+      }
+      delete Store.data.settings.sysBudgetMeta[sk];
+      Store.save(); Modals.close('m-budget'); App.render();
+      UI.toast('Reset to automatic defaults');
+    }
+  },
+  addBudgetSubRow(name = '', amount = '', refType = '', refId = '') {
     const row = document.createElement('div');
     row.className = 'sub-edit-row';
+    if (refType) row.dataset.refType = refType;
+    if (refId) row.dataset.refId = refId;
+    const lockedDel = (refType === 'loan' || refType === 'rd');
+    const delBtn = lockedDel
+      ? `<button type="button" class="act-btn" onclick="UI.toast('Delete ${refType === 'loan' ? 'loans' : 'RDs'} from the Accounts page to preserve history')" title="Manage deletion in Accounts" aria-label="Linked record" style="opacity:.45">&#128274;</button>`
+      : `<button type="button" class="act-btn del" onclick="this.parentElement.remove();Modals.syncBudgetSubSum()" title="Remove" aria-label="Remove subcategory">&times;</button>`;
     row.innerHTML = `<input type="text" class="mb-sub-name" placeholder="Subcategory (e.g. Groceries)" value="${esc(name)}">
       <input type="number" class="mb-sub-amt" min="0" step="1" placeholder="Limit ₹" value="${esc(amount)}" oninput="Modals.syncBudgetSubSum()">
-      <button type="button" class="act-btn del" onclick="this.parentElement.remove();Modals.syncBudgetSubSum()" title="Remove" aria-label="Remove subcategory">&times;</button>`;
+      ${delBtn}`;
     el('mb-subs-list').appendChild(row);
     this.syncBudgetSubSum();
   },
@@ -4414,7 +4649,16 @@ const Modals = {
     AutoChat.reset();
     this.open('m-autobgt');
   },
-  openEvent() { el('ev-name').value = ''; el('ev-amt').value = ''; el('ev-mo').value = Store.month; if (el('ev-kind')) el('ev-kind').value = 'Festival'; this.open('m-event'); },
+  openEvent(id = null) {
+    this.editEventId = id || null;
+    const ev = id ? Store.data.events.find(e => e.id === id) : null;
+    if (el('ev-title')) el('ev-title').textContent = ev ? 'Edit Annual Sinking Fund' : 'Add Annual Sinking Fund';
+    el('ev-name').value = ev ? ev.name : '';
+    el('ev-amt').value = ev ? ev.amount : '';
+    el('ev-mo').value = ev ? ev.month : Store.month;
+    if (el('ev-kind')) el('ev-kind').value = ev ? (ev.kind || 'Festival') : 'Festival';
+    this.open('m-event');
+  },
   openReviewInbox() { this.renderReviewInbox(); this.open('m-review'); },
   renderReviewInbox() {
     const list = Store.data.pendingGmail || [];
@@ -6185,19 +6429,125 @@ const Actions = {
   saveBudget() {
     const catName = el('mb-cat').value.trim();
     if (!catName) { UI.toast('Category name is required', 'err'); return; }
+    const rows = [...document.querySelectorAll('#mb-subs-list .sub-edit-row')].map(row => ({
+      name: row.querySelector('.mb-sub-name').value.trim(),
+      amount: parseFloat(row.querySelector('.mb-sub-amt').value) || 0,
+      refType: row.dataset.refType || '',
+      refId: row.dataset.refId || ''
+    })).filter(s => s.name);
+    const subSum = rows.reduce((s, x) => s + x.amount, 0);
+    const baseAmt = parseFloat(el('mb-amt').value) || 0;
+    const raised = (rows.length && baseAmt < subSum);
+    const effAmt = raised ? subSum : baseAmt;
+
+    // Editable system / auto-synced categories (Loans, RDs, Annual Sinking Funds)
+    if (Modals.editSysKey) {
+      const sk = Modals.editSysKey;
+      const allEff = Ledger.effectiveBudgets(Store.year, Store.month);
+      const curRow = allEff.find(x => x.sysKey === sk);
+      if (!curRow) { Modals.editSysKey = null; Modals.close('m-budget'); return; }
+      const dupSys = allEff.find(x => x.sysKey !== sk && x.category.toLowerCase() === catName.toLowerCase());
+      if (dupSys) { UI.toast(`Budget category "${catName}" already exists`, 'err'); return; }
+      const oldCat = curRow.category;
+      if (!Store.data.settings.sysBudgetMeta) Store.data.settings.sysBudgetMeta = {};
+      const extraSubs = [];
+
+      if (sk === 'loans') {
+        rows.forEach(s => {
+          if (s.refType === 'loan' && s.refId) {
+            const loan = Store.data.loans.find(l => l.id === s.refId);
+            if (loan) {
+              const oldNm = loan.name;
+              loan.name = s.name;
+              loan.emi = Math.max(0, s.amount);
+              if (oldNm !== s.name) {
+                Store.data.transactions.forEach(t => {
+                  if (t.type === 'Expense' && (t.loanId === loan.id || (t.category === oldCat && (t.subCategory || '').toLowerCase() === oldNm.toLowerCase()))) t.subCategory = s.name;
+                });
+              }
+            }
+          } else extraSubs.push({ name: s.name, amount: s.amount });
+        });
+      } else if (sk === 'rds') {
+        rows.forEach(s => {
+          if (s.refType === 'rd' && s.refId) {
+            const rd = Store.data.rds.find(r => r.id === s.refId);
+            if (rd) {
+              const oldNm = rd.name;
+              rd.name = s.name;
+              rd.amount = Math.max(0, s.amount);
+              if (oldNm !== s.name) {
+                Store.data.transactions.forEach(t => {
+                  if (t.type === 'Savings' && (t.rdId === rd.id || (t.subCategory || '').toLowerCase() === oldNm.toLowerCase())) t.subCategory = s.name;
+                });
+              }
+            }
+          } else extraSubs.push({ name: s.name, amount: s.amount });
+        });
+      } else if (sk.startsWith('ev_')) {
+        const grpFilter = sk === 'ev_insurance' ? (e => (e.kind || '') === 'Insurance')
+          : sk === 'ev_school' ? (e => (e.kind || '') === 'School')
+          : sk === 'ev_tax' ? (e => ['Tax','Service'].includes(e.kind || ''))
+          : (e => !['Insurance','School','Tax','Service'].includes(e.kind || ''));
+        const defKind = sk === 'ev_insurance' ? 'Insurance' : sk === 'ev_school' ? 'School' : sk === 'ev_tax' ? 'Tax' : 'Festival';
+        const keepIds = new Set(rows.filter(s => s.refType === 'event' && s.refId).map(s => s.refId));
+        // Remove events deleted inside the modal for this group
+        Store.data.events = Store.data.events.filter(e => !grpFilter(e) || keepIds.has(e.id));
+        rows.forEach(s => {
+          if (s.refType === 'event' && s.refId) {
+            const ev = Store.data.events.find(e => e.id === s.refId);
+            if (ev) {
+              const oldNm = ev.name;
+              ev.name = s.name;
+              ev.amount = Math.max(0, Math.round(s.amount * 12));
+              if (oldNm !== s.name) {
+                Store.data.transactions.forEach(t => {
+                  if (t.category === oldCat && (t.subCategory || '').toLowerCase() === oldNm.toLowerCase()) t.subCategory = s.name;
+                });
+              }
+            }
+          } else {
+            Store.data.events.push({ id:'EV_'+Date.now()+'_'+Math.random().toString(36).slice(2,6), name:s.name, kind:defKind, month:Store.month, amount:Math.max(0, Math.round(s.amount * 12)) });
+          }
+        });
+      }
+
+      const meta = {
+        category: catName,
+        cls: el('mb-cls').value,
+        icon: el('mb-icon') ? el('mb-icon').value : '',
+        rollover: el('mb-roll') ? el('mb-roll').value : ''
+      };
+      if (extraSubs.length) meta.extraSubs = extraSubs;
+      // Save custom monthly budget override only when it differs from auto-calculated sum
+      const autoSum = rows.reduce((s, x) => s + x.amount, 0);
+      if (effAmt !== autoSum || (rows.length === 0 && effAmt > 0)) meta.amount = effAmt;
+      Store.data.settings.sysBudgetMeta[sk] = meta;
+
+      if (oldCat !== catName) {
+        Store.data.transactions.forEach(t => { if (t.category === oldCat) t.category = catName; });
+        Store.data.settings.cfTargets = (Store.data.settings.cfTargets || []).map(c => c === oldCat ? catName : c);
+        if (Store.data.customSubs[oldCat]) {
+          Store.data.customSubs[catName] = [...new Set([...(Store.data.customSubs[catName] || []), ...Store.data.customSubs[oldCat]])];
+          delete Store.data.customSubs[oldCat];
+        }
+      }
+      Modals.editSysKey = null;
+      Store.save(); Modals.close('m-budget'); App.render();
+      UI.toast(raised ? `Updated (raised to ${UI.mask(UI.inr(subSum))} to match items)` : `${catName} updated`);
+      return;
+    }
+
     const dupIdx = Store.data.budgets.findIndex((b, i) => i !== Modals.editBgtIdx && b.category.toLowerCase() === catName.toLowerCase());
     if (dupIdx >= 0) { UI.toast(`Budget category "${catName}" already exists`, 'err'); return; }
-    const subs = [...document.querySelectorAll('#mb-subs-list .sub-edit-row')].map(row => ({
-      name: row.querySelector('.mb-sub-name').value.trim(),
-      amount: parseFloat(row.querySelector('.mb-sub-amt').value) || 0
-    })).filter(s => s.name);
-    const subSum = subs.reduce((s, x) => s + x.amount, 0);
-    const baseAmt = parseFloat(el('mb-amt').value) || 0;
-    const raised = (subs.length && baseAmt < subSum);
+    const sysDup = Ledger.effectiveBudgets(Store.year, Store.month).find(x => x.system && x.category.toLowerCase() === catName.toLowerCase());
+    if (sysDup) { UI.toast(`"${catName}" is already used by an active budget category`, 'err'); return; }
+    const subs = rows.map(s => ({ name: s.name, amount: s.amount }));
     const r = {
       category: catName, cls: el('mb-cls').value,
       rollover: el('mb-roll') ? el('mb-roll').value : '',
-      amount: raised ? subSum : baseAmt,
+      icon: el('mb-icon') ? el('mb-icon').value : '',
+      amount: effAmt,
       isPreset: el('mb-isp').checked, presetSub: el('mb-psub').value.trim(), presetVia: el('mb-pvia').value,
       subs: subs
     };
@@ -6322,8 +6672,17 @@ const Actions = {
     const name = el('ev-name').value.trim(), month = parseInt(el('ev-mo').value), amount = parseFloat(el('ev-amt').value)||0;
     const kind = el('ev-kind') ? el('ev-kind').value : 'Festival';
     if (!name || !amount) return;
-    Store.data.events.push({ id:'EV_'+Date.now(), name, kind, month, amount });
-    Store.save(); Modals.close('m-event'); App.render(); UI.toast('Sinking fund added');
+    if (Modals.editEventId) {
+      const ev = Store.data.events.find(e => e.id === Modals.editEventId);
+      if (ev) {
+        ev.name = name; ev.kind = kind; ev.month = month; ev.amount = amount;
+      }
+      Modals.editEventId = null;
+      Store.save(); Modals.close('m-event'); App.render(); UI.toast('Sinking fund updated');
+    } else {
+      Store.data.events.push({ id:'EV_'+Date.now(), name, kind, month, amount });
+      Store.save(); Modals.close('m-event'); App.render(); UI.toast('Sinking fund added');
+    }
   },
   delEvent(id) { Store.data.events = Store.data.events.filter(e => e.id !== id); Store.save(); App.render(); },
   saveAccount() {
