@@ -10,8 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js"></script>
-<script src="cloud-api.js"></script>
+<script src="config.js?v=32"></script>
+<script src="cloud-api.js?v=32"></script>
 <style>
 /* ==========================================================================
    PAISAPAL v20 — PRIVATE BANKING FINTECH DESIGN SYSTEM
@@ -963,58 +963,60 @@ body[data-mode="simple"] .adv-only{display:none!important}
 .pin-key.ghost{background:transparent;border-color:transparent;font-size:.95rem;color:rgba(242,239,233,.75)}
 .pin-key:disabled{opacity:.38;cursor:not-allowed}
 .pin-forgot{margin-top:6px;background:none;border:none;color:rgba(224,171,79,.88);font-size:.75rem;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-/* ===== v30 STANDALONE GOOGLE SIGN-IN SCREEN ===== */
-.auth-ov{position:fixed;inset:0;z-index:1050;background:radial-gradient(circle at 20% 20%,#17634d 0%,#0f4c3a 38%,#091310 100%);color:#f2efe9;display:none;align-items:center;justify-content:center;padding:20px}
+/* ===== v32 LUXURY MINIMAL GOOGLE SIGN-IN SCREEN ===== */
+.auth-ov{position:fixed;inset:0;z-index:1050;background:radial-gradient(ellipse at 50% 18%,rgba(23,99,77,.62) 0%,transparent 52%),radial-gradient(ellipse at 85% 90%,rgba(224,171,79,.09) 0%,transparent 45%),linear-gradient(160deg,#061712 0%,#0b2f24 55%,#061712 100%);color:#f4f1ea;display:none;align-items:center;justify-content:center;padding:28px 20px}
 .auth-ov.open{display:flex}
-.auth-card{width:100%;max-width:410px;background:rgba(15,38,31,.82);backdrop-filter:blur(12px);border:1px solid rgba(224,171,79,.28);border-radius:20px;padding:30px 26px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;gap:14px}
-.auth-title{font-size:1.55rem;font-weight:800;letter-spacing:-.03em;margin-top:2px}
-.auth-sub{font-size:.82rem;color:rgba(242,239,233,.78);line-height:1.48;margin-top:-6px}
-.auth-gbtn{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px;border-radius:12px;border:none;background:#fff;color:#1f2937;font-size:.9rem;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.22);transition:.15s}
-.auth-gbtn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 10px 24px rgba(0,0,0,.28)}
-.auth-gbtn:disabled{opacity:.6;cursor:wait}
-.auth-lbtn{width:100%;padding:10px 14px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:rgba(242,239,233,.9);font-size:.8rem;font-weight:600;cursor:pointer;transition:.14s}
-.auth-lbtn:hover{background:rgba(255,255,255,.12);border-color:rgba(224,171,79,.45)}
-.auth-msg{width:100%;display:none;padding:9px 12px;border-radius:9px;background:rgba(225,29,72,.16);border:1px solid rgba(251,113,133,.4);color:#fecdd3;font-size:.75rem;line-height:1.4;text-align:left}
-.auth-msg.info{background:rgba(224,171,79,.14);border-color:rgba(224,171,79,.4);color:#fde68a}
+.auth-card{width:100%;max-width:368px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:0;animation:viewIn .28s ease}
+.auth-logo{width:62px;height:62px;margin-bottom:18px;filter:drop-shadow(0 12px 26px rgba(0,0,0,.38))}
+.auth-title{font-size:2rem;font-weight:800;letter-spacing:-.04em;color:#fff;line-height:1.05}
+.auth-sub{font-size:.86rem;color:rgba(244,241,234,.66);line-height:1.5;margin:9px 0 28px;max-width:290px}
+.auth-gbtn{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:13px 18px;border-radius:13px;border:none;background:#ffffff;color:#111827;font-size:.9rem;font-weight:700;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.28);transition:transform .14s ease,box-shadow .14s ease}
+.auth-gbtn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 16px 34px rgba(0,0,0,.36)}
+.auth-gbtn:disabled{opacity:.65;cursor:wait}
+.auth-lbtn{margin-top:16px;background:none;border:none;color:rgba(244,241,234,.62);font-size:.8rem;font-weight:500;cursor:pointer;padding:4px 8px;transition:.14s}
+.auth-lbtn:hover{color:#f6d993}
+.auth-msg{width:100%;display:none;padding:10px 13px;margin-bottom:14px;border-radius:11px;background:rgba(225,29,72,.16);border:1px solid rgba(251,113,133,.36);color:#fecdd3;font-size:.76rem;line-height:1.45;text-align:left}
+.auth-msg.info{background:rgba(224,171,79,.12);border-color:rgba(224,171,79,.36);color:#fde68a}
 .auth-msg.show{display:block}
-.auth-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:2px}
-.auth-pill{font-size:.66rem;font-weight:600;padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.08);color:rgba(242,239,233,.78);border:1px solid rgba(255,255,255,.1)}
-/* ===== v30 REDESIGNED WELCOME POPUP (Hero + Income Type + Launch Deck) ===== */
-.ob-modal{width:540px;max-width:95vw;padding:0;overflow:hidden;border-radius:18px;border:1px solid var(--border-strong)}
-.ob-hero{background:var(--hero-grad);color:#f2efe9;padding:20px 22px 16px;position:relative;border-bottom:1px solid rgba(224,171,79,.24)}
-.ob-hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.ob-hero-brand{display:flex;align-items:center;gap:12px;min-width:0}
-.ob-hero h3{font-size:1.18rem;font-weight:800;letter-spacing:-.02em;color:#fff;margin:0}
-.ob-hero-sub{font-size:.76rem;color:rgba(242,239,233,.76);margin-top:2px;line-height:1.35}
-.ob-skip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:rgba(242,239,233,.9);border-radius:99px;padding:5px 11px;font-size:.7rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:.13s}
-.ob-skip:hover{background:rgba(255,255,255,.2)}
-.ob-stepper{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
-.ob-sp{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px;border-radius:9px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-size:.7rem;font-weight:600;color:rgba(242,239,233,.65);transition:.18s}
-.ob-sp i{width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:.64rem;font-weight:800;background:rgba(255,255,255,.15);color:#fff}
-.ob-sp.active{background:rgba(224,171,79,.22);border-color:rgba(224,171,79,.55);color:#fff}
-.ob-sp.active i{background:#e0ab4f;color:#0f261f}
-.ob-sp.done{background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.35);color:#a7f3d0}
-.ob-sp.done i{background:#10b981;color:#fff}
-.ob-email-pill{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;margin-bottom:13px;border-radius:10px;background:var(--surface);border:1px solid var(--border);font-size:.75rem;flex-wrap:wrap}
-.ob-type-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:4px}
-.ob-type-btn{display:flex;align-items:flex-start;gap:9px;padding:10px 11px;border-radius:11px;border:1.5px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;text-align:left;transition:.14s}
-.ob-type-btn:hover{border-color:var(--accent);background:var(--accent-soft)}
-.ob-type-btn.sel{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 3px var(--accent-ring)}
-.ob-type-ic{width:28px;height:28px;border-radius:8px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0}
-.ob-type-btn.sel .ob-type-ic{background:var(--accent);color:#fff}
-.ob-type-t{font-size:.8rem;font-weight:700;display:block;line-height:1.2}
-.ob-type-d{font-size:.68rem;color:var(--muted);display:block;margin-top:2px;line-height:1.25}
-.ob-sec-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 12px;margin-bottom:10px}
-.ob-launch-hero{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;border-radius:13px;border:1px solid rgba(224,171,79,.4);background:var(--hero-grad);color:#fff;cursor:pointer;text-align:left;box-shadow:var(--shadow-sm);transition:.15s}
-.ob-launch-hero:hover{transform:translateY(-1px);box-shadow:var(--shadow-md)}
-.ob-launch-duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
-.ob-launch-mini{padding:12px;border-radius:11px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);cursor:pointer;text-align:left;transition:.14s;display:flex;flex-direction:column;gap:3px}
-.ob-launch-mini:hover{border-color:var(--accent);background:var(--accent-soft)}
-@media(max-width:520px){.ob-type-grid,.ob-launch-duo{grid-template-columns:1fr}.ob-stepper{gap:4px}.ob-sp{font-size:.65rem;padding:5px 4px}}
-.auth-cont-btn{width:100%;display:none;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:12px;border:1.5px solid rgba(224,171,79,.55);background:rgba(224,171,79,.16);color:#fff;cursor:pointer;text-align:left;transition:.15s}
+.auth-foot{margin-top:34px;font-size:.69rem;letter-spacing:.03em;color:rgba(244,241,234,.36)}
+.auth-cont-btn{width:100%;display:none;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;margin-bottom:10px;border-radius:13px;border:1px solid rgba(224,171,79,.45);background:rgba(224,171,79,.14);color:#fff;cursor:pointer;text-align:left;transition:.14s}
 .auth-cont-btn.show{display:flex}
-.auth-cont-btn:hover{background:rgba(224,171,79,.26);transform:translateY(-1px)}
-.auth-cont-av{width:32px;height:32px;border-radius:50%;background:#e0ab4f;color:#0f261f;font-size:.82rem;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.auth-cont-btn:hover{background:rgba(224,171,79,.22);transform:translateY(-1px)}
+.auth-cont-av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#e8ba62,#c88e28);color:#09241c;font-size:.82rem;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+/* ===== v32 LUXURY MINIMAL WELCOME POPUP ===== */
+.ob-modal{width:460px;max-width:94vw;padding:0;overflow:hidden;border-radius:18px;border:1px solid var(--border-strong);box-shadow:var(--shadow-lg)}
+.ob-hero{background:var(--hero-grad);color:#f4f1ea;padding:20px 22px 14px;position:relative}
+.ob-hero-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ob-hero-brand{display:flex;align-items:center;gap:11px;min-width:0}
+.ob-hero h3{font-size:1.08rem;font-weight:700;letter-spacing:-.02em;color:#fff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-hero-sub{font-size:.72rem;color:rgba(244,241,234,.72);margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ob-hero-sub a{color:#f6d993;font-weight:600;text-decoration:none}
+.ob-hero-sub a:hover{text-decoration:underline}
+.ob-skip{background:transparent;border:none;color:rgba(244,241,234,.68);font-size:.74rem;font-weight:600;cursor:pointer;padding:4px 8px;border-radius:6px;transition:.13s}
+.ob-skip:hover{color:#fff;background:rgba(255,255,255,.1)}
+.ob-progress{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
+.ob-bar{height:3px;border-radius:99px;background:rgba(255,255,255,.16);transition:.22s}
+.ob-bar.active,.ob-bar.done{background:#e0ab4f}
+.ob-bar.active{opacity:1}.ob-bar.done{opacity:.55}
+.ob-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:10px;background:var(--surface);border:1px solid var(--border)}
+.ob-seg button{border:none;background:transparent;color:var(--muted);font-size:.75rem;font-weight:600;padding:8px 4px;border-radius:7px;cursor:pointer;transition:.13s}
+.ob-seg button:hover{color:var(--text)}
+.ob-seg button.sel{background:var(--card);color:var(--accent);font-weight:700;box-shadow:var(--shadow-xs)}
+.ob-sday-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border)}
+.ob-sday-row input{width:64px;text-align:center;font-weight:700;font-size:.86rem;padding:6px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);color:var(--text)}
+.ob-group{margin-bottom:14px}
+.ob-group:last-child{margin-bottom:0}
+.ob-g-lbl{font-size:.69rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:7px;display:block}
+.ob-in-row{display:grid;grid-template-columns:1.3fr .8fr .8fr auto;gap:6px;align-items:center}
+.ob-in-row input,.ob-in-row select{padding:8px 9px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);color:var(--text);font-size:.8rem;outline:none;width:100%}
+.ob-in-row input:focus,.ob-in-row select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.ob-choice{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;text-align:left;transition:.14s;margin-bottom:8px}
+.ob-choice:last-child{margin-bottom:0}
+.ob-choice:hover{border-color:var(--accent);background:var(--accent-soft)}
+.ob-choice.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.ob-choice.pri:hover{background:var(--accent-hover)}
+.ob-choice.pri .card-sub{color:rgba(255,255,255,.78)}
+@media(max-width:480px){.ob-seg{grid-template-columns:repeat(2,1fr)}.ob-in-row{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -2077,28 +2079,28 @@ body[data-mode="simple"] .adv-only{display:none!important}
   </div>
 </div>
 
-<!-- 10. Redesigned Premium Welcome & Quick Setup Modal (v30) -->
+<!-- 10. Clean Minimal Welcome Popup (v32) -->
 <div class="ov" id="m-onboard">
   <div class="modal ob-modal" role="dialog" aria-modal="true">
     <div class="ob-hero">
       <div class="ob-hero-top">
         <div class="ob-hero-brand">
-          <svg class="logo-mark" viewBox="0 0 64 64" width="42" height="42" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" rx="18" fill="rgba(255,255,255,.1)"/><path d="M32 10l18 6.5v14.8c0 11.4-7.6 19.3-18 22.7-10.4-3.4-18-11.3-18-22.7V16.5L32 10z" fill="none" stroke="#e0ab4f" stroke-width="3" stroke-linejoin="round"/><path d="M23 23h18M23 29.5h18M23 36l12.5 10.5M23 36h5.5a6.5 6.5 0 000-13" fill="none" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <div>
+          <svg class="logo-mark" viewBox="0 0 64 64" width="36" height="36" xmlns="http://www.w3.org/2000/svg"><rect width="64" height="64" rx="18" fill="rgba(255,255,255,.1)"/><path d="M32 10l18 6.5v14.8c0 11.4-7.6 19.3-18 22.7-10.4-3.4-18-11.3-18-22.7V16.5L32 10z" fill="none" stroke="#e0ab4f" stroke-width="3" stroke-linejoin="round"/><path d="M23 23h18M23 29.5h18M23 36l12.5 10.5M23 36h5.5a6.5 6.5 0 000-13" fill="none" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div style="min-width:0">
             <h3 id="ob-title">Welcome to PaisaPal</h3>
-            <div class="ob-hero-sub" id="ob-sub">Personalize your private finance workspace in 30 seconds</div>
+            <div class="ob-hero-sub" id="ob-sub">Step 1 of 3</div>
           </div>
         </div>
         <button type="button" class="ob-skip" onclick="Onboard.skip()">Skip</button>
       </div>
-      <div class="ob-stepper">
-        <div class="ob-sp active" id="ob-d1"><i>1</i><span>Profile</span></div>
-        <div class="ob-sp" id="ob-d2"><i>2</i><span>Accounts</span></div>
-        <div class="ob-sp" id="ob-d3"><i>3</i><span>Launch</span></div>
+      <div class="ob-progress">
+        <div class="ob-bar active" id="ob-d1"></div>
+        <div class="ob-bar" id="ob-d2"></div>
+        <div class="ob-bar" id="ob-d3"></div>
       </div>
     </div>
-    <div class="m-body" id="ob-body" style="padding:16px 20px"></div>
-    <div class="m-foot" id="ob-foot" style="padding:12px 20px;background:var(--surface);border-top:1px solid var(--border)"></div>
+    <div class="m-body" id="ob-body" style="padding:20px 22px"></div>
+    <div class="m-foot" id="ob-foot" style="padding:12px 22px;background:var(--surface);border-top:1px solid var(--border);justify-content:space-between"></div>
   </div>
 </div>
 
@@ -2177,23 +2179,23 @@ body[data-mode="simple"] .adv-only{display:none!important}
   </div>
 </div>
 
-<!-- 13. Standalone Google OAuth Sign-In Screen (v30 Web — Option A) -->
+<!-- 13. Luxury Minimal Google Sign-In Screen (v32 Web) -->
 <div class="auth-ov" id="auth-screen" role="dialog" aria-modal="true" aria-label="Sign in to PaisaPal">
   <div class="auth-card">
-    <svg class="logo-mark" viewBox="0 0 64 64" width="60" height="60" xmlns="http://www.w3.org/2000/svg">
-      <rect width="64" height="64" rx="18" fill="rgba(255,255,255,.08)"/>
-      <path d="M32 10l18 6.5v14.8c0 11.4-7.6 19.3-18 22.7-10.4-3.4-18-11.3-18-22.7V16.5L32 10z" fill="none" stroke="#e0ab4f" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M23 23h18M23 29.5h18M23 36l12.5 10.5M23 36h5.5a6.5 6.5 0 000-13" fill="none" stroke="#f8fafc" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <svg class="auth-logo" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="64" height="64" rx="18" fill="rgba(255,255,255,.07)"/>
+      <path d="M32 10l18 6.5v14.8c0 11.4-7.6 19.3-18 22.7-10.4-3.4-18-11.3-18-22.7V16.5L32 10z" fill="none" stroke="#e0ab4f" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M23 23h18M23 29.5h18M23 36l12.5 10.5M23 36h5.5a6.5 6.5 0 000-13" fill="none" stroke="#f8fafc" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <div class="auth-title">PaisaPal</div>
-    <div class="auth-sub">Private personal finance OS backed by <strong>your own Google Drive</strong>. Pick any Gmail account to continue — works on mobile &amp; Incognito.</div>
+    <div class="auth-sub">Private personal finance, inside your Google Drive.</div>
     <div class="auth-msg" id="auth-msg"></div>
     <button type="button" class="auth-cont-btn" id="auth-cont-btn" onclick="WebAuth.continueLast()">
       <span style="display:flex;align-items:center;gap:10px;min-width:0">
         <span class="auth-cont-av" id="auth-cont-av">P</span>
         <span style="min-width:0">
           <strong style="display:block;font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="auth-cont-name">Continue</strong>
-          <span style="display:block;font-size:.7rem;color:rgba(242,239,233,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="auth-cont-email"></span>
+          <span style="display:block;font-size:.7rem;color:rgba(244,241,234,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="auth-cont-email"></span>
         </span>
       </span>
       <span style="font-size:1rem;opacity:.85">&rarr;</span>
@@ -2202,12 +2204,8 @@ body[data-mode="simple"] .adv-only{display:none!important}
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
       <span id="auth-gbtn-txt">Sign in with Google</span>
     </button>
-    <button type="button" class="auth-lbtn" onclick="WebAuth.continueLocal()">Continue in Local Demo Mode</button>
-    <div class="auth-pills">
-      <span class="auth-pill">Zero Servers</span>
-      <span class="auth-pill">Private Sheet</span>
-      <span class="auth-pill">Optional PIN Lock</span>
-    </div>
+    <button type="button" class="auth-lbtn" onclick="WebAuth.continueLocal()">Preview demo</button>
+    <div class="auth-foot">Zero servers &middot; Private Sheet &middot; Optional PIN lock</div>
   </div>
 </div>
 
@@ -4589,111 +4587,86 @@ const Onboard = {
   render() {
     [1,2,3].forEach(i => {
       const d = el('ob-d' + i);
-      if (d) {
-        d.className = 'ob-sp' + (i === this.step ? ' active' : i < this.step ? ' done' : '');
-        const ic = d.querySelector('i');
-        if (ic) ic.innerHTML = i < this.step ? '&#10003;' : String(i);
-      }
+      if (d) d.className = 'ob-bar' + (i === this.step ? ' active' : i < this.step ? ' done' : '');
     });
     const body = el('ob-body'), foot = el('ob-foot'), title = el('ob-title'), sub = el('ob-sub');
     if (!body || !foot) return;
     const nmVal = (Store.data.settings.userName || '').trim();
+    const canSwitch = IS_GAS && (Store.webAppUrl || (typeof WebAuth !== 'undefined' && WebAuth.isCloud()));
+    const switchLink = canSwitch
+      ? `<a href="${esc((typeof WebAuth !== 'undefined' && WebAuth.isCloud()) ? '#' : Store.accountChooserUrl())}" target="_top" rel="noopener noreferrer" onclick="if(typeof WebAuth!=='undefined'&&WebAuth.isCloud()){event.preventDefault();WebAuth.switchAccount();}">Switch</a>`
+      : '';
     if (this.step === 1) {
-      if (title) title.textContent = nmVal ? `Welcome, ${nmVal}!` : 'Welcome to PaisaPal';
-      if (sub) sub.textContent = 'Personalize your profile & tracking cycle in 30 seconds';
-      const autoHint = Store.suggestedName && nmVal === Store.suggestedName
-        ? '<div class="card-sub" style="margin-top:4px;color:var(--emerald)">Auto-detected from your Google account — edit anytime here or in Settings.</div>'
-        : '';
-      const emailStrip = Store.userEmail
-        ? `<div class="ob-email-pill"><span><span style="color:var(--muted)">Google:</span> <strong>${esc(Store.userEmail)}</strong></span>${IS_GAS && (Store.webAppUrl || (typeof WebAuth!=='undefined'&&WebAuth.isCloud())) ? `<a href="${esc((typeof WebAuth!=='undefined'&&WebAuth.isCloud())?'#':Store.accountChooserUrl())}" target="_top" rel="noopener noreferrer" onclick="if(typeof WebAuth!=='undefined'&&WebAuth.isCloud()){event.preventDefault();WebAuth.switchAccount();}" style="color:var(--accent);font-weight:700;text-decoration:none;white-space:nowrap">Switch account</a>` : ''}</div>`
-        : '';
-      const types = [
-        ['salaried', '&#128188;', 'Salaried', 'Track by monthly salary date'],
-        ['business', '&#127978;', 'Business', 'Calendar month (1st – end)'],
-        ['freelance', '&#128187;', 'Freelance / Variable', 'Calendar month (1st – end)'],
-        ['other', '&#127891;', 'Student / Other', 'Calendar month (1st – end)']
-      ];
+      if (title) title.textContent = nmVal ? `Welcome, ${nmVal}` : 'Welcome to PaisaPal';
+      if (sub) sub.innerHTML = Store.userEmail ? `<span>${esc(Store.userEmail)}</span>${switchLink ? ' &middot; ' + switchLink : ''}` : 'Step 1 of 3 · Profile';
+      const types = [['salaried','Salaried'],['business','Business'],['freelance','Freelance'],['other','Other']];
       const sdayVal = Number(Store.data.settings.defaultSalaryDay) || 7;
       body.innerHTML = `
-        ${emailStrip}
-        <div class="fg" style="margin-bottom:13px">
+        <div class="fg" style="margin-bottom:14px">
           <label for="ob-name">Display Name</label>
-          <input type="text" id="ob-name" value="${esc(Store.data.settings.userName || '')}" placeholder="e.g. Harish">
-          ${autoHint}
+          <input type="text" id="ob-name" value="${esc(Store.data.settings.userName || '')}" placeholder="Your name">
         </div>
-        <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-bottom:6px">How do you earn?</div>
-        <div class="ob-type-grid">
-          ${types.map(([k, ic, lbl, desc]) => `
-            <button type="button" class="ob-type-btn ${this.incomeType === k ? 'sel' : ''}" onclick="Onboard.pickIncomeType('${k}')">
-              <span class="ob-type-ic">${ic}</span>
-              <span><span class="ob-type-t">${lbl}</span><span class="ob-type-d">${desc}</span></span>
-            </button>`).join('')}
+        <span class="ob-g-lbl">Income Type</span>
+        <div class="ob-seg">
+          ${types.map(([k, lbl]) => `<button type="button" class="${this.incomeType === k ? 'sel' : ''}" onclick="Onboard.pickIncomeType('${k}')">${lbl}</button>`).join('')}
         </div>
         ${this.incomeType === 'salaried' ? `
-          <div class="ob-sec-box" style="margin-top:11px;margin-bottom:0">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-              <div>
-                <label for="ob-sday" style="font-size:.74rem;font-weight:700;color:var(--text);display:block">Monthly Salary Day (1–28)</label>
-                <span class="card-sub" id="ob-cyc-prev"></span>
-              </div>
-              <input type="number" id="ob-sday" min="1" max="28" value="${sdayVal}" oninput="Onboard.syncCyclePreview()" style="width:76px;text-align:center;font-weight:800;padding:7px 8px;border:1.5px solid var(--border-strong);border-radius:8px;background:var(--card)">
+          <div class="ob-sday-row">
+            <div>
+              <label for="ob-sday" style="font-size:.8rem;font-weight:700;color:var(--text);display:block">Salary Day</label>
+              <span class="card-sub" id="ob-cyc-prev"></span>
             </div>
+            <input type="number" id="ob-sday" min="1" max="28" value="${sdayVal}" oninput="Onboard.syncCyclePreview()">
           </div>` : `
-          <div class="hint-box" style="margin:11px 0 0" id="ob-cyc-prev">Tracks each calendar month automatically (1st to last day). Changeable anytime in Settings.</div>`}`;
+          <div class="card-sub" style="margin-top:11px;padding-left:2px" id="ob-cyc-prev">Tracks calendar month (1st to last day).</div>`}`;
       this.syncCyclePreview();
-      foot.innerHTML = `<button type="button" class="btn btn-ghost btn-sm" onclick="Onboard.saveStep1(true)">Open Chatbot &rarr;</button><button type="button" class="btn btn-primary" onclick="Onboard.saveStep1(false)">Next: Accounts &rarr;</button>`;
+      foot.innerHTML = `<button type="button" class="btn btn-ghost btn-sm" onclick="Onboard.saveStep1(true)">Budget Chatbot</button><button type="button" class="btn btn-primary" onclick="Onboard.saveStep1(false)">Continue &rarr;</button>`;
     } else if (this.step === 2) {
-      if (title) title.textContent = 'Add Accounts & Cards';
-      if (sub) sub.textContent = 'Optional — you can also add or edit these anytime later';
+      if (title) title.textContent = 'Accounts & Cards';
+      if (sub) sub.textContent = 'Step 2 of 3 · Optional';
       const accRows = Store.data.accounts.map((a, i) => `<div class="ob-chip-row"><span><strong>${esc(a.name)}</strong> <span class="sub-inline">${esc(a.type)}</span></span><span style="display:flex;align-items:center;gap:8px"><strong class="tnum">${UI.mask(UI.inr(a.opening))}</strong><button type="button" class="act-btn del" onclick="Onboard.delAcc(${i})">&times;</button></span></div>`).join('');
-      const ccRows = Store.data.creditCards.map((c, i) => `<div class="ob-chip-row"><span><strong>${esc(c.name)}</strong> <span class="sub-inline">Due ${c.dueDay}th · Lim ${UI.mask(UI.inr(c.limit))}</span></span><button type="button" class="act-btn del" onclick="Onboard.delCC(${i})">&times;</button></div>`).join('');
+      const ccRows = Store.data.creditCards.map((c, i) => `<div class="ob-chip-row"><span><strong>${esc(c.name)}</strong> <span class="sub-inline">Due ${c.dueDay}th · ${UI.mask(UI.inr(c.limit))}</span></span><button type="button" class="act-btn del" onclick="Onboard.delCC(${i})">&times;</button></div>`).join('');
       body.innerHTML = `
-        <div class="ob-sec-box">
-          <div class="card-sub" style="margin-bottom:8px;font-weight:700;text-transform:uppercase;font-size:.66rem">Bank / Cash Accounts</div>
-          <div class="ab-mini-grid" style="grid-template-columns:1.25fr .8fr .8fr auto;gap:6px;align-items:center">
+        <div class="ob-group">
+          <span class="ob-g-lbl">Bank &amp; Cash</span>
+          <div class="ob-in-row">
             <input type="text" id="ob-aname" placeholder="e.g. HDFC SB">
             <select id="ob-atype"><option value="savings">Bank</option><option value="cash">Cash</option></select>
             <input type="number" id="ob-abal" placeholder="Opening ₹" value="0">
             <button type="button" class="btn btn-primary btn-sm" onclick="Onboard.addAcc()">+</button>
           </div>
-          <div class="ob-chip-list">${accRows || '<div class="card-sub" style="padding:4px 0">No accounts added yet.</div>'}</div>
+          ${accRows ? `<div class="ob-chip-list">${accRows}</div>` : ''}
         </div>
-        <div class="ob-sec-box" style="margin-bottom:0">
-          <div class="card-sub" style="margin-bottom:8px;font-weight:700;text-transform:uppercase;font-size:.66rem">Credit Cards (Optional)</div>
-          <div class="ab-mini-grid" style="grid-template-columns:1.25fr .7fr .9fr auto;gap:6px;align-items:center">
+        <div class="ob-group">
+          <span class="ob-g-lbl">Credit Cards</span>
+          <div class="ob-in-row">
             <input type="text" id="ob-cname" placeholder="e.g. SBI CC">
             <input type="number" id="ob-cdue" min="1" max="28" placeholder="Due" value="7">
             <input type="number" id="ob-clim" min="0" placeholder="Limit ₹" value="0">
             <button type="button" class="btn btn-primary btn-sm" onclick="Onboard.addCC()">+</button>
           </div>
-          <div class="ob-chip-list">${ccRows || '<div class="card-sub" style="padding:4px 0">No credit cards added yet.</div>'}</div>
+          ${ccRows ? `<div class="ob-chip-list">${ccRows}</div>` : ''}
         </div>`;
-      foot.innerHTML = `<button type="button" class="btn btn-ghost" onclick="Onboard.step=1;Onboard.render()">&larr; Back</button><button type="button" class="btn btn-primary" onclick="Onboard.step=3;Onboard.render()">Next: Launch &rarr;</button>`;
+      foot.innerHTML = `<button type="button" class="btn btn-ghost" onclick="Onboard.step=1;Onboard.render()">&larr; Back</button><button type="button" class="btn btn-primary" onclick="Onboard.step=3;Onboard.render()">Continue &rarr;</button>`;
     } else {
-      if (title) title.textContent = nmVal ? `You're all set, ${nmVal}!` : 'You are all set!';
+      if (title) title.textContent = nmVal ? `Ready, ${nmVal}` : 'All set';
       if (sub) sub.textContent = this.incomeType === 'salaried'
-        ? `Tracking cycle starts day ${Store.data.settings.defaultSalaryDay || 7} of each month`
-        : 'Tracking by calendar month (1st to last day)';
+        ? `Cycle starts day ${Store.data.settings.defaultSalaryDay || 7}`
+        : 'Calendar month cycle';
       body.innerHTML = `
-        <button type="button" class="ob-launch-hero" onclick="Onboard.finish('auto')">
-          <div>
-            <div style="font-size:.65rem;text-transform:uppercase;letter-spacing:.06em;color:#e0ab4f;font-weight:800;margin-bottom:2px">Recommended</div>
-            <strong style="font-size:.96rem;display:block">Chat with Budget Advisor</strong>
-            <div style="font-size:.74rem;color:rgba(242,239,233,.78);margin-top:2px">12 quick questions or rebalance existing limits — fully editable</div>
-          </div>
-          <span style="font-size:1.35rem;color:#e0ab4f">&rarr;</span>
+        <button type="button" class="ob-choice pri" onclick="Onboard.finish('auto')">
+          <span><strong style="font-size:.88rem;display:block">Plan with Budget Advisor</strong><span class="card-sub">Guided chat to build or rebalance your budget</span></span>
+          <span style="font-size:1.1rem">&rarr;</span>
         </button>
-        <div class="ob-launch-duo">
-          <button type="button" class="ob-launch-mini" onclick="Onboard.finish('fresh')">
-            <strong style="font-size:.84rem">Start on Dashboard</strong>
-            <span class="card-sub">Log manually or sync Gmail alerts anytime</span>
-          </button>
-          <button type="button" class="ob-launch-mini" onclick="Onboard.finish('demo')">
-            <strong style="font-size:.84rem">Explore Demo Data</strong>
-            <span class="card-sub">Loads 2 sample cycles to test charts first</span>
-          </button>
-        </div>`;
-      foot.innerHTML = `<button type="button" class="btn btn-ghost" onclick="Onboard.step=2;Onboard.render()">&larr; Back</button>`;
+        <button type="button" class="ob-choice" onclick="Onboard.finish('fresh')">
+          <span><strong style="font-size:.86rem;display:block">Go to Dashboard</strong><span class="card-sub">Start fresh and log transactions anytime</span></span>
+          <span style="opacity:.5">&rarr;</span>
+        </button>
+        <button type="button" class="ob-choice" onclick="Onboard.finish('demo')">
+          <span><strong style="font-size:.86rem;display:block">Load Demo Data</strong><span class="card-sub">Preview charts with 2 sample cycles</span></span>
+          <span style="opacity:.5">&rarr;</span>
+        </button>`;
+      foot.innerHTML = `<button type="button" class="btn btn-ghost" onclick="Onboard.step=2;Onboard.render()">&larr; Back</button><span class="card-sub">Editable anytime in Settings</span>`;
     }
   },
   showWelcomeBanner() {},
@@ -5941,6 +5914,7 @@ const Actions = {
           if (res && res.stateJson) Store.hydrate(res.stateJson, true);
           App.render();
           if (res && res.conflict) { UI.toast('Gmail sync paused due to a newer Drive save. Try again.', 'err'); return; }
+          if (res && res.ok === false && res.message) { UI.toast('Gmail sync error: ' + res.message, 'err'); return; }
           const staged = (res && res.staged) || 0;
           const imported = (res && res.imported) || 0;
           const notes = [];
