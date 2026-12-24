@@ -148,6 +148,9 @@
     if ((state.grantedScopes || '').includes('gmail.modify') && isTokenValid()) return true;
     const merged = CFG().CORE_SCOPES + ' ' + CFG().GMAIL_SCOPE;
     await requestToken(merged, 'consent', state.user ? state.user.email : '');
+    if (!(state.grantedScopes || '').includes('gmail.modify')) {
+      throw new Error('Gmail permission was not granted. Tick the Gmail checkbox in Google\'s popup and try again.');
+    }
     return true;
   }
 
@@ -472,12 +475,19 @@
   }
   function extractBody(payload) {
     if (!payload) return '';
-    if (payload.body && payload.body.data && (payload.mimeType || '').startsWith('text/plain')) return b64DecodeUtf8(payload.body.data);
-    if (Array.isArray(payload.parts)) {
-      for (const p of payload.parts) { const t = extractBody(p); if (t) return t; }
-    }
-    if (payload.body && payload.body.data) return b64DecodeUtf8(payload.body.data).replace(/<[^>]+>/g, ' ');
-    return '';
+    const texts = [];
+    const walk = node => {
+      if (!node) return;
+      const mt = (node.mimeType || '').toLowerCase();
+      if (node.body && node.body.data) {
+        const dec = b64DecodeUtf8(node.body.data);
+        if (mt.startsWith('text/plain')) texts.push(dec);
+        else if (mt.startsWith('text/html')) texts.push(dec.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&#8377;/g, '₹'));
+      }
+      if (Array.isArray(node.parts)) node.parts.forEach(walk);
+    };
+    walk(payload);
+    return texts.join(' ').replace(/\s+/g, ' ').trim();
   }
   function escapeRe(str) {
     return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -658,8 +668,8 @@
       const hdrs = (full.payload && full.payload.headers) || [];
       const subject = (hdrs.find(h => h.name.toLowerCase() === 'subject') || {}).value || '';
       const fromAddr = (hdrs.find(h => h.name.toLowerCase() === 'from') || {}).value || '';
-      const cleanBody = stripFooter(extractBody(full.payload));
-      const text = `${subject} ${cleanBody}`;
+      const cleanBody = stripFooter(extractBody(full.payload) || full.snippet || '');
+      const text = `${subject} ${cleanBody} ${full.snippet || ''}`;
       const fullText = `${fromAddr} ${text}`;
 
       if (SUBJ_HARD_BLOCK.test(subject) || BODY_HARD_BLOCK.test(cleanBody)) continue;
@@ -762,24 +772,23 @@
           confidence: 'low', reason: 'Pick destination account'
         };
       } else {
-        const defaultVia = (isCCMentioned && ccName) ? ccName : bankName;
-        const via = (ruleHit && ruleHit.via) ? ruleHit.via : defaultVia;
-        if (!via) { skipped++; continue; }
-        const dk = `${dt}|${Math.round(amount)}|${via}|${subjStem}`;
-        if (seenKeys.has(dk)) continue; seenKeys.add(dk);
-        const guess = guessCategory(text);
-        const l4Hit = (isCCMentioned && ccMatch.viaL4) || (!isCCMentioned && bankMatch.viaL4);
-        txn = {
-          id: 'T_GM_' + ts + '_' + added, date: dt, ts, time: tm,
-          type: (ruleHit && ruleHit.type) || 'Expense',
-          category: (ruleHit && ruleHit.cat) || guess.cat,
-          subCategory: (ruleHit && ruleHit.sub) || guess.sub,
-          via, to: '', amount,
-          note: 'Gmail: ' + subject.slice(0, 50), subject: subject.slice(0, 90),
-          loanId: '', rdId: '', gmailMsgId: msgId,
-          confidence: (ruleHit || l4Hit) ? 'high' : (bankMatch.fallback ? 'low' : 'medium'),
-          reason: ruleHit ? `Rule: ${ruleHit.ruleName}` : (l4Hit ? 'Matched Last-4' : 'Verify category')
-        };
+      const defaultVia = (isCCMentioned && ccName) ? ccName : (bankName || (userCards[0] && userCards[0].name) || '');
+      const via = (ruleHit && ruleHit.via) ? ruleHit.via : defaultVia;
+      const dk = `${dt}|${Math.round(amount)}|${via}|${subjStem}`;
+      if (seenKeys.has(dk)) continue; seenKeys.add(dk);
+      const guess = guessCategory(text);
+      const l4Hit = (isCCMentioned && ccMatch.viaL4) || (!isCCMentioned && bankMatch.viaL4);
+      txn = {
+        id: 'T_GM_' + ts + '_' + added, date: dt, ts, time: tm,
+        type: (ruleHit && ruleHit.type) || 'Expense',
+        category: (ruleHit && ruleHit.cat) || guess.cat,
+        subCategory: (ruleHit && ruleHit.sub) || guess.sub,
+        via, to: '', amount,
+        note: 'Gmail: ' + subject.slice(0, 50), subject: subject.slice(0, 90),
+        loanId: '', rdId: '', gmailMsgId: msgId,
+        confidence: (ruleHit || l4Hit) ? 'high' : (!via || bankMatch.fallback ? 'low' : 'medium'),
+        reason: ruleHit ? `Rule: ${ruleHit.ruleName}` : (l4Hit ? 'Matched Last-4' : (!via ? 'Pick account' : 'Verify category'))
+      };
       }
       if (txn) { newPending.push(txn); seenMsgIds.add(msgId); added++; }
     }
@@ -787,11 +796,11 @@
     if (newPending.length) {
       data.pendingGmail = [...pending, ...newPending];
       const saveRes = await saveAppState(JSON.stringify(data), raw.rev, false);
-      if (saveRes && saveRes.conflict) return Object.assign({ staged: 0, imported: 0, skipped, truncated }, saveRes);
+      if (saveRes && saveRes.conflict) return Object.assign({ staged: 0, imported: 0, skipped, scanned: toProcess.length, truncated }, saveRes);
       data._rev = saveRes.rev;
-      return { ok: true, staged: added, imported: 0, skipped, truncated, rev: saveRes.rev, stateJson: JSON.stringify(data) };
+      return { ok: true, staged: added, imported: 0, skipped, scanned: toProcess.length, truncated, rev: saveRes.rev, stateJson: JSON.stringify(data) };
     }
-    return { ok: true, staged: 0, imported: 0, skipped, truncated, rev: raw.rev, stateJson: raw.stateJson };
+    return { ok: true, staged: 0, imported: 0, skipped, scanned: toProcess.length, truncated, rev: raw.rev, stateJson: raw.stateJson };
   }
 
   /* ---------- SHIM MATCHING google.script.run FOR SEAMLESS REUSE ---------- */
