@@ -1721,7 +1721,7 @@ body[data-mode="simple"] .adv-only{display:none!important}
             <div><strong style="font-size:.84rem">Auto-Sync Gmail on Open</strong><div class="card-sub">Silently checks for new alerts right after login (Web &amp; Mobile)</div></div>
             <label class="switch"><input type="checkbox" id="s-autosync-open" checked onchange="Actions.setAutoSyncOnOpen(this.checked)"><span class="slider"></span></label>
           </div>
-          <div class="action-card">
+          <div class="action-card" id="gas-sync-int-row">
             <div><strong style="font-size:.84rem">Gmail Auto-Sync Interval</strong><div class="card-sub" id="auto-sync-sub">Background 6h trigger (Apps Script worker)</div></div>
             <div class="sync-seg" id="syncIntSeg">
               <button type="button" data-h="0" onclick="Actions.setAutoSyncHours(0)">Off</button>
@@ -1730,10 +1730,11 @@ body[data-mode="simple"] .adv-only{display:none!important}
               <button type="button" data-h="24" onclick="Actions.setAutoSyncHours(24)">24h</button>
             </div>
           </div>
-          <div class="action-card">
+          <div class="action-card" id="gas-digest-row">
             <div><strong style="font-size:.84rem">Weekly Money Digest Email</strong><div class="card-sub">Send a cycle snapshot &amp; upcoming dues email now</div></div>
             <button class="btn btn-ghost btn-sm" onclick="Actions.sendDigestNow()">Send Now</button>
           </div>
+          <div class="hint-box" id="web-sync-note" style="display:none;margin:8px 0 0"><strong>Web Mode:</strong> Background 6h/12h cron &amp; weekly emails only exist inside Google Apps Script. Here, <strong>Auto-Sync on Open</strong> + <strong>Sync Gmail</strong> run live inside your browser.</div>
           <div style="margin-top:12px">
             <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px">If &rarr; Then Merchant Rules</div>
             <div class="f-grid" style="grid-template-columns:1.2fr 1fr auto;gap:6px;margin-bottom:8px">
@@ -4313,6 +4314,10 @@ const Modals = {
     this.previewCycleSettings();
     this.renderRules();
     if (el('s-autosync-open')) el('s-autosync-open').checked = Store.loadPrefs().autoSyncOnLogin !== false;
+    const isWebCloud = typeof WebAuth !== 'undefined' && WebAuth.isCloud();
+    if (el('gas-sync-int-row')) el('gas-sync-int-row').style.display = isWebCloud ? 'none' : 'flex';
+    if (el('gas-digest-row')) el('gas-digest-row').style.display = isWebCloud ? 'none' : 'flex';
+    if (el('web-sync-note')) el('web-sync-note').style.display = isWebCloud ? 'block' : 'none';
     if (typeof PinLock !== 'undefined') PinLock.syncSettingsUI();
     const markSyncBtns = hrs => document.querySelectorAll('#syncIntSeg button').forEach(b => b.classList.toggle('active', Number(b.dataset.h) === Number(hrs)));
     if (IS_GAS) {
@@ -5941,7 +5946,7 @@ const Actions = {
           const notes = [];
           if (staged) notes.push(`${staged} alert(s) ready in Review Inbox`);
           else if (imported) notes.push(`Imported ${imported} Gmail txn(s)`);
-          else notes.push('No new Gmail alerts found');
+          else notes.push(res && res.scanned ? `Scanned ${res.scanned} email(s) — no new alerts` : 'No new Gmail alerts found');
           if (res && res.truncated) notes.push('80-thread cap hit — narrow date range');
           if (res && res.skipped) notes.push(`${res.skipped} unmatched`);
           UI.toast(notes.join(' · '), (res && (res.truncated || res.skipped)) ? 'err' : 'ok');
