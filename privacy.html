@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy Policy — PaisaPal</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f2efe9;
+    color: #13201b;
+    line-height: 1.65;
+    padding: 36px 18px 60px;
+  }
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    background: #ffffff;
+    border: 1px solid #e5dfd2;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(15, 61, 46, .06);
+  }
+  .hdr {
+    background: linear-gradient(135deg, #09241c 0%, #0f4c3a 60%, #17634d 100%);
+    color: #f2efe9;
+    padding: 28px 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .hdr h1 { font-size: 1.4rem; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+  .hdr p { font-size: .8rem; color: rgba(242, 239, 233, .76); }
+  .back {
+    color: #f6d993;
+    font-size: .82rem;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid rgba(224, 171, 79, .45);
+    padding: 6px 12px;
+    border-radius: 99px;
+  }
+  .back:hover { background: rgba(224, 171, 79, .14); }
+  .content { padding: 28px 30px; }
+  h2 {
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: #0f4c3a;
+    margin: 22px 0 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #ebe5d9;
+  }
+  h2:first-child { margin-top: 0; }
+  p, li { font-size: .9rem; color: #35463f; margin-bottom: 8px; }
+  ul { padding-left: 20px; margin-bottom: 10px; }
+  .box {
+    background: #e6f5ef;
+    border: 1px solid #a2d9c3;
+    border-radius: 11px;
+    padding: 13px 15px;
+    margin: 14px 0;
+    font-size: .87rem;
+    color: #065f46;
+  }
+  a { color: #0f4c3a; font-weight: 600; }
+  .foot {
+    padding: 16px 30px;
+    background: #f7f4ee;
+    border-top: 1px solid #e5dfd2;
+    font-size: .78rem;
+    color: #67756f;
+  }
+  @media (max-width: 560px) {
+    .hdr, .content, .foot { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hdr">
+      <div class="brand">
+        <svg viewBox="0 0 64 64" width="40" height="40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="64" height="64" rx="18" fill="rgba(255,255,255,.1)"/>
+          <path d="M32 10l18 6.5v14.8c0 11.4-7.6 19.3-18 22.7-10.4-3.4-18-11.3-18-22.7V16.5L32 10z" fill="none" stroke="#e0ab4f" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M23 23h18M23 29.5h18M23 36l12.5 10.5M23 36h5.5a6.5 6.5 0 000-13" fill="none" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <h1>PaisaPal Privacy Policy</h1>
+          <p>Effective Date: December 25, 2026</p>
+        </div>
+      </div>
+      <a class="back" href="./">&larr; Back to App</a>
+    </header>
+
+    <article class="content">
+      <div class="box">
+        <strong>Short version:</strong> PaisaPal has <strong>no backend server</strong> and <strong>no database of its own</strong>. All financial data stays strictly inside <strong>your own Google Drive</strong>. We never collect, store, sell, or share your personal or financial information.
+      </div>
+
+      <h2>1. Who We Are</h2>
+      <p>PaisaPal is a personal finance tracking web application hosted at <a href="https://harishmakena.github.io/paisapal/">harishmakena.github.io/paisapal</a> and developed by Harish Makena (<a href="mailto:makenaharish@gmail.com">makenaharish@gmail.com</a>).</p>
+
+      <h2>2. How PaisaPal Accesses Google Data</h2>
+      <p>PaisaPal runs entirely inside your web browser using Google OAuth 2.0. When you choose to sign in with Google, permissions are used solely to operate features on your behalf inside your own Google account:</p>
+      <ul>
+        <li><strong>Basic Profile (<code>openid</code>, <code>email</code>, <code>profile</code>):</strong> Displays your name, email address, and personalized greeting inside the app.</li>
+        <li><strong>Google Drive App Files (<code>drive.file</code>):</strong> Creates and updates a single spreadsheet named <code>PaisaPal_Database</code> inside your own Google Drive to store your budgets, accounts, transactions, cards, loans, RDs, and events. PaisaPal cannot see or access any other files in your Drive.</li>
+        <li><strong>Google Drive App Data (<code>drive.appdata</code>):</strong> Stores only a salted SHA-256 hash of your optional App Lock PIN in your private hidden app data folder (never plaintext).</li>
+        <li><strong>Gmail (<code>gmail.modify</code> — Optional):</strong> Requested only if you tap <em>Sync Gmail</em>. Scans bank and credit card transaction alert emails directly in your browser to stage transactions in your Review Inbox, and applies labels (<code>PaisaPal/Imported</code> or <code>PaisaPal/Skipped</code>) so alerts are never duplicated.</li>
+      </ul>
+
+      <h2>3. Data Storage, Sharing &amp; Advertising</h2>
+      <ul>
+        <li>We do <strong>not</strong> transmit your Google data, financial transactions, or emails to any third-party server, developer server, analytics platform, or AI model.</li>
+        <li>We do <strong>not</strong> sell, rent, trade, or use Google user data for advertising, profiling, or creditworthiness assessments.</li>
+        <li>Short-lived Google OAuth access tokens exist only in your browser tab's memory and expire automatically (~1 hour) or immediately when you click <em>Sign out</em>.</li>
+        <li>Optional UI preferences (such as Light/Dark theme, color palette, and Privacy Mode) are stored locally in your browser's <code>localStorage</code>.</li>
+      </ul>
+
+      <h2>4. Google API Services Limited Use Disclosure</h2>
+      <p>PaisaPal's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+      <h2>5. Deleting Your Data &amp; Revoking Access</h2>
+      <p>You have complete control over your data at all times:</p>
+      <ul>
+        <li><strong>Revoke app permissions:</strong> Visit <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account Permissions</a> and remove <strong>PaisaPal</strong>.</li>
+        <li><strong>Delete stored data:</strong> Use <em>Settings &rarr; Data &amp; Backup &rarr; Factory Reset</em> inside the app, or delete the <code>PaisaPal_Database</code> spreadsheet directly from your Google Drive.</li>
+        <li><strong>Clear browser preferences:</strong> Clear site data in your browser settings.</li>
+      </ul>
+
+      <h2>6. Changes &amp; Contact</h2>
+      <p>Updates to this policy will be posted on this page with an updated effective date. For any privacy questions, contact <a href="mailto:makenaharish@gmail.com">makenaharish@gmail.com</a>.</p>
+    </article>
+
+    <footer class="foot">
+      PaisaPal &middot; Private Personal Finance OS &middot; Contact: makenaharish@gmail.com
+    </footer>
+  </main>
+</body>
+</html>
