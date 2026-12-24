@@ -5,7 +5,7 @@
  * See SETUP_GUIDE.md for exact 5-minute Google Cloud Console steps.
  */
 window.PAISAPAL_CONFIG = {
-  GOOGLE_CLIENT_ID: '687575709572-nberb9a30s6o4uu7s4ipurvaas2rncse.apps.googleusercontent.com', // e.g. '1234567890-abcdefg.apps.googleusercontent.com'
+  GOOGLE_CLIENT_ID: '687575709572-nberb9a30s6o4uu7s4ipurvaas2rncse.apps.googleusercontent.com',
   APP_NAME: 'PaisaPal',
   APP_VERSION: 'v30-web',
   // Minimal non-sensitive scopes for sign-in, official name/email, private app-owned Sheet & PIN hash
