@@ -11,6 +11,7 @@
   const PIN_FILE_NAME = 'paisapal_pin.json';
   const GMAIL_LBL_IMPORTED = 'PaisaPal/Imported';
   const GMAIL_LBL_SKIPPED = 'PaisaPal/Skipped';
+  const SESS_KEY = 'paisapal_web_sess';
 
   const state = {
     accessToken: '',
@@ -20,8 +21,46 @@
     sheetId: '',
     sheetUrl: '',
     pinFileId: '',
+    pinUnlocked: false,
     mode: 'idle' // 'cloud' | 'local'
   };
+
+  function persistSession() {
+    try {
+      if (!state.accessToken || !state.user || !state.user.email) { localStorage.removeItem(SESS_KEY); return; }
+      localStorage.setItem(SESS_KEY, JSON.stringify({
+        accessToken: state.accessToken,
+        tokenExp: state.tokenExp,
+        grantedScopes: state.grantedScopes || '',
+        user: state.user
+      }));
+    } catch (_) {}
+  }
+
+  function clearPersistedSession() {
+    try { localStorage.removeItem(SESS_KEY); } catch (_) {}
+  }
+
+  function tryRestoreSession() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SESS_KEY) || 'null');
+      if (!raw || !raw.accessToken || !raw.tokenExp || !raw.user || !raw.user.email) { clearPersistedSession(); return null; }
+      if (Date.now() >= (Number(raw.tokenExp) - 60000)) { clearPersistedSession(); return null; }
+      state.accessToken = raw.accessToken;
+      state.tokenExp = Number(raw.tokenExp);
+      state.grantedScopes = raw.grantedScopes || '';
+      state.user = raw.user;
+      state.sheetId = '';
+      state.sheetUrl = '';
+      state.pinFileId = '';
+      state.pinUnlocked = false;
+      state.mode = 'cloud';
+      return state.user;
+    } catch (_) {
+      clearPersistedSession();
+      return null;
+    }
+  }
 
   function hasConfig() {
     const id = (CFG().GOOGLE_CLIENT_ID || '').trim();
@@ -70,6 +109,7 @@
     if (res.status === 401) {
       state.accessToken = '';
       state.tokenExp = 0;
+      clearPersistedSession();
       const err = new Error('Google session expired. Please sign in again.');
       err.code = 'AUTH_EXPIRED';
       throw err;
@@ -155,8 +195,10 @@
     state.sheetId = '';
     state.sheetUrl = '';
     state.pinFileId = '';
+    state.pinUnlocked = false;
     state.mode = 'cloud';
     await fetchUserInfo();
+    persistSession();
     return state.user;
   }
 
@@ -168,6 +210,7 @@
     if (!(state.grantedScopes || '').includes('gmail.modify')) {
       throw new Error('Gmail permission was not granted. Tick the Gmail checkbox in Google\'s popup and try again.');
     }
+    persistSession();
     return true;
   }
 
@@ -182,7 +225,9 @@
     state.sheetId = '';
     state.sheetUrl = '';
     state.pinFileId = '';
+    state.pinUnlocked = false;
     state.mode = 'idle';
+    clearPersistedSession();
   }
 
   /* ---------- PRIVATE DRIVE APPDATA PIN STORE (Salted SHA-256) ---------- */
@@ -327,6 +372,7 @@
   }
 
   async function buildUnlockedState() {
+    state.pinUnlocked = true;
     const ss = await ensureSpreadsheet();
     const raw = await readRawState(ss.id);
     const meta = await readPinMeta();
@@ -350,7 +396,7 @@
   async function loadAppState() {
     const meta = await readPinMeta();
     const u = state.user || { email: '', name: '' };
-    if (meta.hash && meta.salt) {
+    if (meta.hash && meta.salt && !state.pinUnlocked) {
       const now = Date.now();
       const waitSec = meta.lockUntil > now ? Math.max(1, Math.ceil((meta.lockUntil - now) / 1000)) : 0;
       return {
@@ -654,7 +700,11 @@
     const ccPayRecords = [...existing, ...pending]
       .filter(t => t.type === 'Transfer' && t.subCategory === 'CC Bill Settlement')
       .map(t => ({ date: t.date, amt: Math.round(Number(t.amount) || 0), to: t.to || '' }));
-    const hasCCPayNear = (dt, amt, ccName) => ccPayRecords.some(p => p.amt === Math.round(amt) && dateDiffDays(p.date, dt) <= 2 && (!ccName || !p.to || p.to === ccName));
+    const hasCCPayNear = (dt, amt, ccName) => ccPayRecords.some(p => p.amt === Math.round(amt) && dateDiffDays(p.date, dt) <= 3 && (!ccName || !p.to || p.to === ccName));
+    const emiLoggedRecords = [...existing, ...pending]
+      .filter(t => t.type === 'Expense' && t.loanId)
+      .map(t => ({ date: t.date, loanId: t.loanId, amt: Math.round(Number(t.amount) || 0) }));
+    const hasEmiLoggedNear = (dt, loanId) => emiLoggedRecords.some(e => e.loanId === loanId && dateDiffDays(e.date, dt) <= 7);
 
     const dateFilter = (fromDateIso && /^\d{4}-\d{2}-\d{2}$/.test(fromDateIso)) ? `after:${fromDateIso.replace(/-/g, '/')}` : 'newer_than:35d';
     const q = encodeURIComponent(`${dateFilter} -category:promotions -category:social -category:forums (debited OR spent OR "payment received" OR "transaction alert" OR "has been paid" OR "purchase of" OR "used for" OR "salary credited" OR "refund")`);
@@ -663,7 +713,7 @@
     const truncated = msgs.length > 80;
     const toProcess = truncated ? msgs.slice(0, 80) : msgs;
 
-    const SUBJ_HARD_BLOCK = /\b(otp|one time password|verification code|statement is ready|e-statement|monthly statement|minimum amount due|total amount due|bill generated|payment due|due date|pre-approved|apply now|unsubscribe|click here to avail)\b/i;
+    const SUBJ_HARD_BLOCK = /\b(otp|one time password|verification code|statement is ready|e-statement|monthly statement|minimum amount due|total amount due|bill generated|payment due|due date|pre-approved|apply now|unsubscribe|click here to avail|emi conversion confirmation|converted to emi|amortization schedule|repayment schedule)\b/i;
     const BODY_HARD_BLOCK = /\b(otp is|is your otp|one time password is|verification code is|e-statement is ready|monthly statement is ready|statement for the period|bill has been generated|pre-approved offer|click here to avail)\b/i;
     const SOFT_PROMO = /\b(offer|offers|cashback|flat \d+%|upto \d+%|up to \d+%|discount|emi offer|sale|voucher|coupon|promo|win |reward points|upgrade|loan offer|personal loan)\b/i;
     const EXEC_VERB = /\b(debited|spent|paid|received|transferred|charged|purchase of|txn of|transaction of|payment of|debit of|used for|deducted|credited)\b/i;
@@ -708,7 +758,17 @@
 
       const matchedRD = !isCCMentioned && !isIncomingCredit ? userRDs.find(r => Math.abs(Number(r.amount) - amount) < 1 && (!r.via || r.via === bankName)) : null;
       const isRDOrSavings = !isCCMentioned && !isIncomingCredit && (matchedRD || RD_RE.test(text));
-      const matchedLoan = !isCCMentioned && !isIncomingCredit && !isRDOrSavings ? userLoans.find(l => Math.abs(Number(l.emi) - amount) < 1 && (!l.via || l.via === bankName)) : null;
+      const isEmiWord = /\b(emi|installment|instalment|amortiz)\b/i.test(text);
+      // Skip duplicate lump-sum swipe alert if user already converted that principal into a Loan/EMI
+      const dupConvertedPrincipal = userLoans.find(l => Math.abs(Number(l.principal) - amount) < 5 && l.id && String(l.id).startsWith('L_EMI_'));
+      if (dupConvertedPrincipal && !isEmiWord) continue;
+      const matchedLoan = !isIncomingCredit && !isRDOrSavings
+        ? userLoans.find(l => {
+            if (Math.abs(Number(l.emi) - amount) > 5) return false;
+            if (isCCMentioned) return isEmiWord && (!l.via || l.via === ccName);
+            return !l.via || l.via === bankName;
+          })
+        : null;
       const isSelfTransfer = !isCCMentioned && !isIncomingCredit && !isRDOrSavings && !matchedLoan && /\b(self transfer|own account|to self|transfer to sbi|transfer to hdfc|transfer to postal|ippb)\b/i.test(text);
 
       const subjStem = subject.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 18);
@@ -765,16 +825,20 @@
           confidence: matchedRD ? 'high' : 'medium', reason: matchedRD ? 'Matched RD amount' : 'Savings keyword'
         };
       } else if (matchedLoan) {
-        if (!bankName) { skipped++; continue; }
-        const dk = `${dt}|${Math.round(amount)}|${bankName}|${subjStem}`;
+        if (hasEmiLoggedNear(dt, matchedLoan.id)) continue;
+        const emiVia = isCCMentioned ? (ccName || matchedLoan.via || bankName) : (bankName || matchedLoan.via);
+        if (!emiVia) { skipped++; continue; }
+        const dk = `${dt}|${Math.round(amount)}|${emiVia}|${subjStem}`;
         if (seenKeys.has(dk)) continue; seenKeys.add(dk);
+        emiLoggedRecords.push({ date: dt, loanId: matchedLoan.id, amt: Math.round(amount) });
         txn = {
           id: 'T_GM_' + ts + '_' + added, date: dt, ts, time: tm,
-          type: 'Expense', category: 'Loans & EMIs', subCategory: matchedLoan.name,
-          via: bankName, to: '', amount,
+          type: 'Expense', category: (data.settings && data.settings.sysBudgetMeta && data.settings.sysBudgetMeta.loans && data.settings.sysBudgetMeta.loans.category) || 'Loans & EMIs',
+          subCategory: matchedLoan.name,
+          via: emiVia, to: '', amount,
           note: 'Gmail EMI: ' + matchedLoan.name, subject: subject.slice(0, 90),
           loanId: matchedLoan.id, rdId: '', gmailMsgId: msgId,
-          confidence: 'high', reason: 'Matched loan EMI'
+          confidence: 'high', reason: isCCMentioned ? 'Matched Card EMI' : 'Matched loan EMI'
         };
       } else if (isSelfTransfer) {
         if (!bankName) { skipped++; continue; }
@@ -854,6 +918,7 @@
     hasConfig,
     isTokenValid,
     hasGmailScope,
+    tryRestoreSession,
     signIn,
     signOut,
     ensureGmailScope,
