@@ -1486,6 +1486,8 @@ const GoalsUI = {
   startPreset(presetId) {
     const p = GoalsEngine.PRESETS.find(x => x.id === presetId);
     if (!p) return;
+    const dup = GoalsEngine.list().find(g => g.presetId === presetId && GoalsEngine.stats(g).pct < 100);
+    if (dup && !confirm(`You already have an active "${dup.name}" challenge.\n\nStart a second copy anyway?`)) return;
     const items = p.makeItems();
     const total = items.reduce((s, v) => s + v, 0);
     const banks = Store.data.accounts || [];
@@ -1531,9 +1533,60 @@ const GoalsUI = {
     el('mg-start').value = g ? (g.startAmt || 0) : 0;
     el('mg-due').value = g ? (g.dueDate || '') : '';
     el('mg-del-btn').style.display = g ? 'inline-flex' : 'none';
+    const chBox = el('mg-ch-controls');
+    if (chBox) {
+      chBox.style.display = isCh ? 'block' : 'none';
+      if (el('mg-scale')) el('mg-scale').value = '1';
+      if (el('mg-bump')) el('mg-bump').value = '0';
+      if (el('mg-rem-only')) el('mg-rem-only').checked = true;
+    }
     this._fillAccountSelects('mg-from', 'mg-to', g ? g.fromAcc : '', g ? g.toAcc : '');
     this.previewGoalPlan();
+    if (isCh) this.previewChallengeEdit();
     Modals.open('m-goal');
+  },
+
+  previewChallengeEdit() {
+    const prev = el('mg-ch-prev');
+    const g = GoalsEngine.byId(el('mg-id').value);
+    if (!prev || !g || !g.isChallenge) return;
+    const scale = Math.max(0.1, Number(el('mg-scale').value) || 1);
+    const bump = Math.max(0, Number(el('mg-bump').value) || 0);
+    const remOnly = !!(el('mg-rem-only') && el('mg-rem-only').checked);
+    const doneSet = new Set(Array.isArray(g.doneIdx) ? g.doneIdx : []);
+    const nextItems = (g.items || []).map((v, i) => {
+      if (remOnly && doneSet.has(i)) return Number(v) || 0;
+      return Math.max(1, Math.round(((Number(v) || 0) * scale) + bump));
+    });
+    const oldTot = (g.items || []).reduce((s, v) => s + (Number(v) || 0), 0);
+    const newTot = nextItems.reduce((s, v) => s + v, 0);
+    const first = nextItems[0] || 0, last = nextItems[nextItems.length - 1] || 0;
+    const diff = newTot - oldTot;
+    prev.innerHTML = diff === 0 && scale === 1 && bump === 0
+      ? `Current order: <strong>₹${first}</strong> &rarr; <strong>₹${last}</strong> · Total <strong>${UI.inr(oldTot)}</strong>`
+      : `Preview: <strong>₹${first}</strong> &rarr; <strong>₹${last}</strong> · New Total <strong>${UI.inr(newTot)}</strong> <span style="color:var(--emerald)">(${diff >= 0 ? '+' : ''}${UI.inr(diff)})</span>`;
+  },
+
+  reverseCurrent(goalId) {
+    const id = goalId || el('mg-id').value || this._gridGoalId;
+    const g = GoalsEngine.byId(id);
+    if (!g || !g.isChallenge || !Array.isArray(g.items) || g.items.length < 2) return;
+    const n = g.items.length;
+    g.items = [...g.items].reverse();
+    // Remap ticked indices & dates so already-saved rupee values stay pinned identically
+    const oldDates = g.doneDates || {};
+    const newDates = {};
+    g.doneIdx = (Array.isArray(g.doneIdx) ? g.doneIdx : []).map(i => {
+      const ni = n - 1 - i;
+      if (oldDates[i]) newDates[ni] = oldDates[i];
+      return ni;
+    });
+    g.doneDates = newDates;
+    Store.save();
+    UI.toast(`Reversed order: ₹${g.items[0]} → ₹${g.items[n - 1]}`, 'ok');
+    if (el('mg-id').value === id) this.previewChallengeEdit();
+    if (el('m-goal-grid').classList.contains('open') && this._gridGoalId === id) this.renderGrid();
+    App.render();
   },
 
   previewGoalPlan() {
@@ -1575,7 +1628,18 @@ const GoalsUI = {
       if (!g) return;
       g.name = name;
       g.isReserve = isReserve;
-      if (!g.isChallenge && target > 0) g.target = target;
+      if (g.isChallenge && Array.isArray(g.items)) {
+        const scale = Math.max(0.1, Number(el('mg-scale') ? el('mg-scale').value : 1) || 1);
+        const bump = Math.max(0, Number(el('mg-bump') ? el('mg-bump').value : 0) || 0);
+        if (scale !== 1 || bump > 0) {
+          const remOnly = !!(el('mg-rem-only') && el('mg-rem-only').checked);
+          const doneSet = new Set(Array.isArray(g.doneIdx) ? g.doneIdx : []);
+          g.items = g.items.map((v, i) => (remOnly && doneSet.has(i)) ? (Number(v) || 0) : Math.max(1, Math.round(((Number(v) || 0) * scale) + bump)));
+        }
+        g.target = g.items.reduce((s, v) => s + (Number(v) || 0), 0);
+      } else if (!g.isChallenge && target > 0) {
+        g.target = target;
+      }
       g.startAmt = startAmt;
       g.dueDate = dueDate;
       g.fromAcc = fromAcc;
@@ -1613,15 +1677,18 @@ const GoalsUI = {
   },
 
   deleteGoal() {
-    const id = el('mg-id').value;
+    this.deleteById(el('mg-id').value);
+  },
+
+  deleteById(id) {
     const g = GoalsEngine.byId(id);
     if (!g) return;
     if (!confirm(`Delete "${g.name}"?\n\nPast settled Savings transactions will remain safe in your ledger.`)) return;
     Store.data.goals = Store.data.goals.filter(x => x.id !== id);
     Store.save();
     Modals.close('m-goal');
-    Modals.close('m-goal-grid');
-    UI.toast('Goal removed', 'ok');
+    if (this._gridGoalId === id) Modals.close('m-goal-grid');
+    UI.toast(`Deleted "${g.name}"`, 'ok');
     App.render();
   },
 
@@ -2195,7 +2262,7 @@ const Views = {
         const rateTxt = !st.isCh && st.suggestedMonthly > 0
           ? `<div class="gc-plan">Need ${UI.mask(UI.inr(st.suggestedMonthly))}/mo · ${st.daysLeft}d left</div>`
           : '';
-        return `<div class="goal-card ${st.pct >= 100 ? 'done' : ''}">
+        return `<div class="goal-card ${st.pct >= 100 ? 'done' : ''}" ondblclick="${st.isCh ? `GoalsUI.openGrid(${escJs(g.id)})` : `GoalsUI.openGoalModal(${escJs(g.id)})`}" title="${st.isCh ? 'Double-click to open challenge grid' : 'Double-click to edit goal'}">
           <div class="gc-top">
             ${GoalsEngine.ringSvg(st.pct, col, 58, 5.5)}
             <div class="gc-head">
@@ -2214,13 +2281,14 @@ const Views = {
             <div><span>${st.pendingAmt > 0 ? 'Pending' : 'Remaining'}</span><strong class="tnum" style="color:${st.pendingAmt>0?'var(--amber)':'var(--text)'}">${UI.mask(UI.inr(st.pendingAmt > 0 ? st.pendingAmt : st.remaining))}</strong></div>
           </div>
           ${rateTxt}
-          <div class="gc-actions">
+          <div class="gc-actions" ondblclick="event.stopPropagation()">
             ${st.isCh
               ? `<button type="button" class="btn btn-primary btn-xs" ${st.nextIdx<0?'disabled':''} onclick="GoalsUI.tickNext(${escJs(g.id)})">${st.nextIdx>=0?'+ '+UI.inr(st.nextAmt):'Done!'}</button>
                  <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openGrid(${escJs(g.id)})">Grid</button>
                  <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openSettle(${escJs(g.id)})">${st.pendingAmt>0?'Settle '+UI.inr(st.pendingAmt):'Deposit'}</button>`
               : `<button type="button" class="btn btn-primary btn-xs" onclick="GoalsUI.openSettle(${escJs(g.id)})">+ Deposit</button>
                  <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openGoalModal(${escJs(g.id)})">Edit</button>`}
+            <button type="button" class="btn btn-ghost btn-xs gc-del-btn" onclick="event.stopPropagation();GoalsUI.deleteById(${escJs(g.id)})" title="Delete ${esc(g.name)}">Delete</button>
           </div>
         </div>`;
       }).join('');

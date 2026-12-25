@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=1.59.0"></script>
-<script src="cloud-api.js?v=1.59.0"></script>
-<link rel="stylesheet" href="styles.css?v=1.59.0">
+<script src="config.js?v=1.59.3"></script>
+<script src="cloud-api.js?v=1.59.3"></script>
+<link rel="stylesheet" href="styles.css?v=1.59.3">
 </head>
 <body>
 
@@ -1515,6 +1515,27 @@
         <div class="fg"><label>Where Money Goes</label><select id="mg-to"></select></div>
       </div>
       <div class="mg-plan-box" id="mg-plan-preview" style="display:none"></div>
+      <div class="mg-ch-box" id="mg-ch-controls" style="display:none">
+        <div class="mg-ch-hdr">
+          <strong>Challenge Pattern &amp; Amount</strong>
+          <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.reverseCurrent()">&#8644; Reverse Order</button>
+        </div>
+        <div class="frow">
+          <div class="fg"><label>Scale Multiplier</label>
+            <select id="mg-scale" onchange="GoalsUI.previewChallengeEdit()">
+              <option value="1">No change (×1)</option>
+              <option value="1.5">×1.5 (+50%)</option>
+              <option value="2">×2 (Double)</option>
+              <option value="3">×3 (Triple)</option>
+              <option value="5">×5</option>
+              <option value="10">×10</option>
+            </select>
+          </div>
+          <div class="fg"><label>Or Add Flat +₹ / Step</label><input type="number" id="mg-bump" min="0" step="1" value="0" placeholder="e.g. 10 or 50" oninput="GoalsUI.previewChallengeEdit()"></div>
+        </div>
+        <label class="mg-ch-chk"><input type="checkbox" id="mg-rem-only" checked onchange="GoalsUI.previewChallengeEdit()"> Apply only to remaining (unchecked) steps so settled amounts stay safe</label>
+        <div class="mg-ch-prev" id="mg-ch-prev"></div>
+      </div>
     </div>
     <div class="m-foot">
       <button type="button" class="btn btn-danger" id="mg-del-btn" style="display:none;margin-right:auto" onclick="GoalsUI.deleteGoal()">Delete</button>
@@ -1537,7 +1558,9 @@
       <div class="gg-actions">
         <button type="button" class="btn btn-primary btn-sm" id="gg-tick-btn" onclick="GoalsUI.tickNext()">+ Mark Next Saved</button>
         <button type="button" class="btn btn-ghost btn-sm" id="gg-settle-btn" onclick="GoalsUI.openSettle()">Settle Pending</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="GoalsUI.openEditCurrent()">Edit Settings</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="GoalsUI.reverseCurrent()">&#8644; Reverse</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="GoalsUI.openEditCurrent()">Edit / Scale</button>
+        <button type="button" class="btn btn-danger btn-sm" style="margin-left:auto" onclick="GoalsUI.deleteById(GoalsUI._gridGoalId)">Delete</button>
       </div>
       <div class="gg-grid" id="gg-grid"></div>
       <div class="gg-legend">
@@ -1607,11 +1630,11 @@
   </div>
 </div>
 
-<script src="app.js?v=1.59.0"></script>
+<script src="app.js?v=1.59.3"></script>
 <script>
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('./sw.js?v=1.59.0').catch(function() {});
+    navigator.serviceWorker.register('./sw.js?v=1.59.3').catch(function() {});
   });
 }
 </script>

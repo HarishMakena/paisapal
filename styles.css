@@ -1279,7 +1279,7 @@ body[data-mode="simple"] .adv-only{display:none!important}
 .g-kpi strong{display:block;font-size:1.18rem;font-weight:800;color:var(--text);margin-top:4px}
 
 .goals-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
-.goal-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:15px;display:flex;flex-direction:column;gap:11px;transition:transform .16s ease,border-color .16s ease}
+.goal-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:15px;display:flex;flex-direction:column;gap:11px;cursor:pointer;transition:transform .16s ease,border-color .16s ease}
 .goal-card:hover{border-color:var(--border-strong);transform:translateY(-1px)}
 .goal-card.done{border-color:var(--emerald-border);background:var(--emerald-soft)}
 .gc-top{display:flex;align-items:center;gap:12px}
@@ -1359,3 +1359,13 @@ body[data-mode="simple"] .adv-only{display:none!important}
   .dgs-card{flex-direction:column;align-items:flex-start}
   .dgs-r{width:100%;justify-content:flex-end}
 }
+
+#m-goal-grid{z-index:500}
+#m-goal{z-index:520}
+#m-goal-settle{z-index:525}
+.gc-del-btn{margin-left:auto;color:var(--rose);border-color:var(--rose-border);background:var(--rose-soft);font-weight:600}
+.gc-del-btn:hover{background:var(--rose);color:#fff;border-color:var(--rose)}
+.mg-ch-box{margin-top:10px;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:11px}
+.mg-ch-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:.82rem;color:var(--text)}
+.mg-ch-chk{display:flex;align-items:center;gap:7px;font-size:.73rem;color:var(--muted);margin-top:4px;cursor:pointer}
+.mg-ch-prev{margin-top:8px;padding:7px 10px;border-radius:8px;background:var(--card);border:1px dashed var(--border-strong);font-size:.76rem;color:var(--text-2)}
