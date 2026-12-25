@@ -98,7 +98,12 @@
 
   function randSalt() {
     if (global.crypto && crypto.randomUUID) return crypto.randomUUID();
-    return 'S_' + Date.now() + '_' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    if (global.crypto && crypto.getRandomValues) {
+      const a = new Uint8Array(16);
+      crypto.getRandomValues(a);
+      return [...a].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    throw new Error('Secure randomness unavailable in this browser.');
   }
 
   async function gFetch(url, opts = {}) {
@@ -705,6 +710,15 @@
       .filter(t => t.type === 'Expense' && t.loanId)
       .map(t => ({ date: t.date, loanId: t.loanId, amt: Math.round(Number(t.amount) || 0) }));
     const hasEmiLoggedNear = (dt, loanId) => emiLoggedRecords.some(e => e.loanId === loanId && dateDiffDays(e.date, dt) <= 7);
+    const rdLoggedRecords = [...existing, ...pending]
+      .filter(t => t.type === 'Savings' && (t.rdId || t.subCategory))
+      .map(t => ({ date: t.date, rdId: t.rdId || '', sub: String(t.subCategory || '').toLowerCase(), amt: Math.round(Number(t.amount) || 0) }));
+    const hasRDLoggedNear = (dt, rd) => rdLoggedRecords.some(r =>
+      dateDiffDays(r.date, dt) <= 10 && (
+        (r.rdId && r.rdId === rd.id) ||
+        (r.sub && r.sub === String(rd.name || '').toLowerCase() && Math.abs(r.amt - Number(rd.amount)) < 2)
+      )
+    );
 
     const dateFilter = (fromDateIso && /^\d{4}-\d{2}-\d{2}$/.test(fromDateIso)) ? `after:${fromDateIso.replace(/-/g, '/')}` : 'newer_than:35d';
     const q = encodeURIComponent(`${dateFilter} -category:promotions -category:social -category:forums (debited OR spent OR "payment received" OR "transaction alert" OR "has been paid" OR "purchase of" OR "used for" OR "salary credited" OR "refund")`);
@@ -813,9 +827,11 @@
           confidence: bankMatch.viaL4 ? 'medium' : 'low', reason: 'Incoming credit / ' + sub
         };
       } else if (isRDOrSavings) {
+        if (matchedRD && hasRDLoggedNear(dt, matchedRD)) continue;
         if (!bankName) { skipped++; continue; }
         const dk = `${dt}|${Math.round(amount)}|${bankName}|${subjStem}`;
         if (seenKeys.has(dk)) continue; seenKeys.add(dk);
+        if (matchedRD) rdLoggedRecords.push({ date: dt, rdId: matchedRD.id, sub: String(matchedRD.name || '').toLowerCase(), amt: Math.round(amount) });
         txn = {
           id: 'T_GM_' + ts + '_' + added, date: dt, ts, time: tm,
           type: 'Savings', category: 'Savings', subCategory: matchedRD ? matchedRD.name : ((ruleHit && ruleHit.sub) || 'RD / Savings'),
@@ -913,12 +929,17 @@
     return api;
   }
 
+  function lockSession() {
+    state.pinUnlocked = false;
+  }
+
   global.CloudAPI = {
     state,
     hasConfig,
     isTokenValid,
     hasGmailScope,
     tryRestoreSession,
+    lockSession,
     signIn,
     signOut,
     ensureGmailScope,

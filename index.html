@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PaisaPal — Personal Finance OS</title>
 <meta name="theme-color" content="#0f4c3a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://www.googleapis.com https://sheets.googleapis.com https://gmail.googleapis.com https://accounts.google.com https://oauth2.googleapis.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'self';">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=42"></script>
-<script src="cloud-api.js?v=42"></script>
-<link rel="stylesheet" href="styles.css?v=42">
+<script src="config.js?v=45"></script>
+<script src="cloud-api.js?v=45"></script>
+<link rel="stylesheet" href="styles.css?v=45">
 </head>
 <body>
 
@@ -96,20 +97,19 @@
 
     <div class="tb-right">
       <span class="cyc-badge" id="cycBadge" title="Salary cycle progress">Day --/--</span>
-      <span class="tb-sync" id="tbSync" title="Cloud Sync Status">
+      <button type="button" class="tb-sync" id="tbSync" onclick="App.refreshAll()" title="Tap to sync / refresh from Drive">
         <span class="tb-sync-dot"></span>
         <span class="tb-sync-txt" id="tbSyncTxt">Local</span>
-      </span>
-      <button class="tb-icon-btn" id="tbRefresh" onclick="App.refreshAll()" title="Refresh data (Sync from Drive)" aria-label="Refresh data">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
       </button>
-      <button class="tb-icon-btn" id="lockAppBtn" style="display:none" onclick="PinLock.lock()" title="Lock PaisaPal" aria-label="Lock PaisaPal">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+      <button type="button" class="tb-icon-btn" id="tbRefresh" style="display:none" onclick="App.refreshAll()" aria-label="Refresh data"></button>
+      <button type="button" class="tb-lock-pill" id="lockAppBtn" style="display:none" onclick="PinLock.lock()" title="Lock PaisaPal" aria-label="Lock PaisaPal">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        <span class="tb-lock-txt">Lock</span>
       </button>
       <button class="tb-icon-btn" id="privToggleBtn" onclick="Actions.setPrivacy(!(Store.data&&Store.data.settings.privacy))" title="Toggle Privacy Mode" aria-label="Toggle Privacy Mode">
         <svg id="privEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
-      <div class="period-group">
+      <div class="period-group period-compact">
         <button class="cyc-nav-btn" onclick="App.shiftMonth(-1)" title="Previous Cycle" aria-label="Previous Cycle">&lsaquo;</button>
         <select id="monthSel" onchange="App.onPeriodChange()" aria-label="Month"></select>
         <select id="yearSel" onchange="App.onPeriodChange()" aria-label="Year"></select>
@@ -123,6 +123,7 @@
   </header>
 
   <div class="main-scroll" id="mainScroll">
+  <div class="ptr-ind" id="ptr-ind" aria-hidden="true"><span class="ptr-spin"></span><span id="ptr-txt">Pull to refresh</span></div>
   <main class="container">
     <!-- ==================== VIEW 1: EXECUTIVE BENTO DASHBOARD (v22) ==================== -->
     <section class="view active" id="view-dashboard">
@@ -332,6 +333,7 @@
     <section class="view" id="view-budget">
       <!-- Row 1: Summary & Controls -->
       <div class="card" id="bgt-summary"></div>
+      <div class="bgt-rules-bar" id="bgt-rules-bar"></div>
 
       <!-- Row 2: Full-Width Uncramped Allocation Table -->
       <div class="card">
@@ -356,7 +358,7 @@
             </select>
             <button class="btn btn-ghost btn-sm bgt-desk-only" id="btnToggleBgtSubs" onclick="UI.toggleAllBgtSubs()" title="Expand or collapse all subcategories">Expand</button>
             <div class="ms-wrap adv-only bgt-desk-only" id="cfWrap">
-              <button class="btn btn-ghost btn-sm" id="cfBtn" onclick="UI.toggleCFMenu(event)">Carry Fwd ▾</button>
+              <button class="btn btn-ghost btn-sm" id="cfBtn" onclick="UI.toggleCFMenu(event)">Leftover ▾</button>
               <div class="ms-menu" id="cfMenu" onclick="event.stopPropagation()"></div>
             </div>
             <button class="btn btn-ghost btn-sm bgt-desk-only" id="btnLogPresets" onclick="Actions.postAllPresets()">Fixed Bills</button>
@@ -367,7 +369,7 @@
                 <button type="button" class="md-item" onclick="el('bgtMoreMenu').classList.remove('open');Modals.openAutoBudget()">Auto-Plan (Chatbot)</button>
                 <button type="button" class="md-item" id="bm-presets-btn" onclick="el('bgtMoreMenu').classList.remove('open');Actions.postAllPresets()">Fixed Bills</button>
                 <button type="button" class="md-item" id="bm-expand-btn" onclick="el('bgtMoreMenu').classList.remove('open');UI.toggleAllBgtSubs()">Expand / Collapse</button>
-                <button type="button" class="md-item adv-only" id="bm-cf-btn" onclick="el('bgtMoreMenu').classList.remove('open');UI.toggleDrop('cfMenu',el('bgtMoreBtn'),'right')">Carry Forward...</button>
+                <button type="button" class="md-item adv-only" id="bm-cf-btn" onclick="el('bgtMoreMenu').classList.remove('open');UI.toggleDrop('cfMenu',el('bgtMoreBtn'),'right')">Leftover from last month...</button>
               </div>
             </div>
             <button class="btn btn-primary btn-sm" onclick="Modals.openBudget()">+ Category</button>
@@ -597,13 +599,21 @@
             </div>
             <div class="freq-chips" id="mt-freq" style="margin-bottom:0"></div>
             <div class="fg">
-              <label>SubCategory</label>
-              <input type="text" id="mt-sub" list="mt-sub-list" placeholder="Pick or type new" oninput="Modals.checkPreset()">
-              <datalist id="mt-sub-list"></datalist>
+              <label for="mt-sub-sel">SubCategory</label>
+              <select id="mt-sub-sel" onchange="Modals.onSubSelChange()"></select>
+              <input type="text" id="mt-sub" placeholder="Type new subcategory..." style="display:none;margin-top:6px" oninput="Modals.checkPreset()">
+            </div>
+            <div class="fg full" id="mt-bridge-wrap" style="display:none">
+              <label style="display:inline-flex;align-items:center;gap:7px;font-size:.76rem;font-weight:600;color:var(--text-2);text-transform:none;cursor:pointer">
+                <input type="checkbox" id="mt-bridge" style="width:14px;height:14px;accent-color:var(--accent)"> Salary-Delay Bridge / Temp Pull (Net &#8377;0)
+              </label>
             </div>
             <div class="fg full adv-only" id="mt-split-toggle-wrap" style="display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding-top:2px;gap:10px;flex-wrap:wrap">
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:600;color:var(--muted);text-transform:none;cursor:pointer">
                 <input type="checkbox" id="mt-reimb" style="width:14px;height:14px;accent-color:var(--accent)"> Reimbursable (IOU)
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:600;color:var(--teal);text-transform:none;cursor:pointer" title="Paid out of an already saved Reserve / Sinking Fund (won't double-count in monthly Expenses)">
+                <input type="checkbox" id="mt-from-res" style="width:14px;height:14px;accent-color:var(--teal)"> From Reserve
               </label>
               <span style="display:inline-flex;align-items:center;gap:8px;font-size:.74rem;font-weight:600;color:var(--muted)">
                 Split?
@@ -635,11 +645,11 @@
     <div class="m-hdr"><div><h3>Settings &amp; Preferences</h3></div><button class="m-x" aria-label="Close" onclick="Modals.close('m-settings')">&times;</button></div>
     <div class="set-shell">
       <div class="set-nav">
-        <button class="set-tab active" data-st="general" onclick="Modals.switchSetTab('general')">Appearance</button>
-        <button class="set-tab" data-st="cycle" onclick="Modals.switchSetTab('cycle')">Salary Cycle</button>
-        <button class="set-tab" data-st="auto" onclick="Modals.switchSetTab('auto')">Automation</button>
-        <button class="set-tab" data-st="data" onclick="Modals.switchSetTab('data')">Data &amp; Backup</button>
-        <button class="set-tab" data-st="faq" onclick="Modals.switchSetTab('faq')">Guide &amp; FAQ</button>
+        <button class="set-tab active" data-st="general" onclick="Modals.switchSetTab('general')">Account &amp; Look</button>
+        <button class="set-tab" data-st="cycle" onclick="Modals.switchSetTab('cycle')">Cycle &amp; Rules</button>
+        <button class="set-tab" data-st="auto" onclick="Modals.switchSetTab('auto')">Gmail &amp; Rules</button>
+        <button class="set-tab" data-st="data" onclick="Modals.switchSetTab('data')">Data &amp; Storage</button>
+        <button class="set-tab" data-st="faq" onclick="Modals.switchSetTab('faq')">Guide</button>
         <button class="set-tab" data-st="about" onclick="Modals.switchSetTab('about')">About</button>
       </div>
       <div>
@@ -872,16 +882,16 @@
         <div class="fg"><label>Type</label><select id="mb-cls"><option value="Need">Need (Essential)</option><option value="Want">Want (Discretionary)</option></select></div>
         <div class="fg"><label>Monthly Budget (&#8377;)</label><input type="number" id="mb-amt" min="0" step="1"></div>
         <div class="fg full">
-          <label>Icon</label>
+          <label>Icon <span class="card-sub" style="text-transform:none;font-weight:500">(scroll for 32 icons)</span></label>
           <input type="hidden" id="mb-icon" value="">
-          <div class="ico-grid" id="mb-icon-grid"></div>
+          <div class="ico-grid" id="mb-icon-grid" style="max-height:132px;overflow-y:auto;padding-right:2px"></div>
         </div>
-        <div class="fg full adv-only"><label>Rollover Policy</label>
+        <div class="fg full adv-only"><label>Unused Amount Rule</label>
           <select id="mb-roll">
-            <option value="">Follow global Carry Forward</option>
-            <option value="reset">Reset monthly (e.g. Rent / Bills)</option>
-            <option value="sweep">Sweep surplus to Savings (e.g. Food)</option>
-            <option value="rollover">Roll over surplus (e.g. Shopping / Travel)</option>
+            <option value="">Follow global "Leftover from last month"</option>
+            <option value="reset">Reset every month (e.g. Rent / Bills)</option>
+            <option value="sweep">Send leftover back to Salary (e.g. Food)</option>
+            <option value="rollover">Keep unused for next month (e.g. Shopping / Reserves)</option>
           </select>
         </div>
         <div class="fg full" id="mb-preset-toggle-wrap">
@@ -1000,7 +1010,7 @@
         <div class="fg"><label>Type</label><select id="ma-type"><option value="savings">Savings Bank</option><option value="cash">Cash</option></select></div>
         <div class="fg adv-only"><label>Last 4 Digits (Gmail)</label><input type="text" id="ma-l4" maxlength="4" placeholder="e.g. 1234"></div>
       </div>
-      <div class="fg"><label>Opening Balance (&#8377;)</label><input type="number" id="ma-open" step="0.01" value="0"></div>
+      <div class="fg"><label>Opening Balance (&#8377;)</label><input type="number" id="ma-open" step="0.01" value="0"><span class="card-sub" style="margin-top:4px;display:block">Balance before logged transactions. Already synced Gmail? Use <strong>Reconcile</strong> on the card to match your bank app.</span></div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="Modals.close('m-acc')">Cancel</button><button class="btn btn-primary" onclick="Actions.saveAccount()">Save</button></div>
   </div>
@@ -1034,7 +1044,8 @@
         <div class="fg"><label>Total Tenure (Months)</label><input type="number" id="ml-ten" min="1" value="36"></div>
         <div class="fg"><label>Already Paid (Pre-App)</label><input type="number" id="ml-paid" min="0" value="0"></div>
         <div class="fg"><label>Due Day (1–28)</label><input type="number" id="ml-day" min="1" max="28" value="10"></div>
-        <div class="fg"><label>Deducted From</label><select id="ml-via"></select></div>
+        <div class="fg"><label>Starts From (Month)</label><input type="month" id="ml-start"></div>
+        <div class="fg full"><label>Deducted From</label><select id="ml-via"></select></div>
       </div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="Modals.close('m-loan')">Cancel</button><button class="btn btn-primary" onclick="Actions.saveLoan()">Save Loan</button></div>
@@ -1053,6 +1064,11 @@
         <div class="fg"><label>Paid Months (Pre-App)</label><input type="number" id="rd-paid" min="0" value="0"></div>
         <div class="fg"><label>Deducted From</label><select id="rd-via"></select></div>
         <div class="fg full"><label>Deposited Into (Optional Account)</label><select id="rd-to"></select></div>
+        <div class="fg full">
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--text-2);text-transform:none;cursor:pointer;padding:6px 0">
+            <input type="checkbox" id="rd-reserve" style="width:15px;height:15px;accent-color:var(--amber)"> Is this a Planned Reserve RD? <span class="card-sub" style="font-weight:500">(annual / half-yearly expense buffer, not wealth)</span>
+          </label>
+        </div>
       </div>
     </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="Modals.close('m-rd')">Cancel</button><button class="btn btn-primary" onclick="Actions.saveRD()">Save RD</button></div>
@@ -1069,7 +1085,10 @@
 <div class="ov" id="m-rec" onclick="if(event.target===this)Modals.close('m-rec')">
   <div class="modal" role="dialog" aria-modal="true" style="max-width:400px">
     <div class="m-hdr"><div><h3 id="mr-title">Reconcile Balance</h3><p id="mr-sub"></p></div><button class="m-x" aria-label="Close" onclick="Modals.close('m-rec')">&times;</button></div>
-    <div class="m-body"><div class="fg"><label>Actual Balance Shown in Bank / Card App (&#8377;)</label><input type="number" id="mr-val" step="0.01"></div></div>
+    <div class="m-body">
+      <div class="hint-box" id="mr-breakdown" style="margin-top:0;margin-bottom:10px;font-size:.75rem;line-height:1.55"></div>
+      <div class="fg"><label>Actual Balance Shown in Bank / Card App (&#8377;)</label><input type="number" id="mr-val" step="0.01"><span class="card-sub" style="margin-top:4px;display:block">For bank accounts, adjusts Opening Balance cleanly without adding fake Income or Expense.</span></div>
+    </div>
     <div class="m-foot"><button class="btn btn-ghost" onclick="Modals.close('m-rec')">Cancel</button><button class="btn btn-primary" onclick="Actions.applyReconcile()">Adjust Balance</button></div>
   </div>
 </div>
@@ -1159,11 +1178,12 @@
         <div class="fg"><label>Tenure (Months)</label><input type="number" id="te-ten" min="2" max="120" value="9" oninput="Modals.syncEmiPreview()"></div>
         <div class="fg"><label>Monthly EMI (&#8377;)</label><input type="number" id="te-emi" min="1" step="0.01" oninput="Modals.syncEmiPreview(true)"></div>
         <div class="fg"><label>Due Day (1–28)</label><input type="number" id="te-day" min="1" max="28" value="10"></div>
+        <div class="fg"><label>1st EMI Month</label><input type="month" id="te-start" onchange="Modals.syncEmiPreview(true)"></div>
         <div class="fg full"><label>Charged To (Card or Bank)</label><select id="te-via"></select></div>
         <div class="fg full"><label>Processing Fee / GST (Optional, &#8377;)</label><input type="number" id="te-fee" min="0" step="0.01" placeholder="0 (logged as a one-time Expense)"></div>
       </div>
       <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.76rem;color:var(--text-2);cursor:pointer">
-        <input type="checkbox" id="te-log-first">
+        <input type="checkbox" id="te-log-first" onchange="Modals.onTeLogFirstChange(this.checked)">
         <span>Log 1st installment in this cycle right now</span>
       </label>
       <div class="hint-box" id="te-preview" style="margin-top:10px;margin-bottom:0"></div>
@@ -1366,6 +1386,6 @@
   </div>
 </div>
 
-<script src="app.js?v=42"></script>
+<script src="app.js?v=45"></script>
 </body>
 </html>

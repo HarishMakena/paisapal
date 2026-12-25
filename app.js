@@ -82,28 +82,45 @@ const CAT_META = {
   'Festivals & Birthdays': { svg:'<path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/>', bg:'rgba(180,83,9,.13)', col:'#b45309' },
   'Loans & EMIs': { svg:'<path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/>', bg:'rgba(71,85,105,.13)', col:'#475569' },
   'Recurring Deposits': { svg:'<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
+  'Savings & Investments': { svg:'<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
   'Debt Prepayment': { svg:'<polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/>', bg:'rgba(180,83,9,.13)', col:'#b45309' },
   Savings: { svg:'<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
   Transfer: { svg:'<path d="M17 1l4 4-4 4M3 11V9a4 4 0 014-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 01-4 4H3"/>', bg:'rgba(100,116,139,.13)', col:'#64748b' },
   Reconciliation: { svg:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>', bg:'rgba(100,116,139,.14)', col:'#475569' }
 };
 const CAT_ICON_LIST = {
-  utensils: { lbl:'Food', svg:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 002-2V2M7 2v20M21 15V2a5 5 0 00-5 5v6c0 1.1.9 2 2 2h3v7"/>', bg:'rgba(180,123,30,.14)', col:'#b47b1e' },
-  car:      { lbl:'Transport', svg:'<path d="M14 16H9m10 0h3v-3.15a1 1 0 00-.84-.99L16 11l-2.7-3.6a1 1 0 00-.8-.4H5.24a2 2 0 00-1.8 1.1l-.8 1.63A6 6 0 002 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>', bg:'rgba(15,76,58,.12)', col:'#0f4c3a' },
-  zap:      { lbl:'Bills', svg:'<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>', bg:'rgba(3,105,161,.12)', col:'#0369a1' },
-  bag:      { lbl:'Shopping', svg:'<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/>', bg:'rgba(159,18,57,.11)', col:'#9f1239' },
-  heart:    { lbl:'Health', svg:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>', bg:'rgba(190,18,60,.11)', col:'#be123c' },
-  home:     { lbl:'Home', svg:'<path d="M3 10l9-7 9 7v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>', bg:'rgba(15,76,58,.12)', col:'#0f4c3a' },
-  film:     { lbl:'Fun', svg:'<rect x="2" y="2" width="20" height="20" rx="2.18"/><path d="M7 2v20M17 2v20M2 12h20"/>', bg:'rgba(91,75,138,.12)', col:'#5b4b8a' },
-  book:     { lbl:'Education', svg:'<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>', bg:'rgba(3,105,161,.12)', col:'#0369a1' },
-  baby:     { lbl:'Baby', svg:'<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 005 0"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
-  plane:    { lbl:'Travel', svg:'<path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>', bg:'rgba(2,132,199,.12)', col:'#0284c7' },
-  shield:   { lbl:'Insurance', svg:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', bg:'rgba(4,120,87,.12)', col:'#047857' },
-  gift:     { lbl:'Gifts', svg:'<path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7"/>', bg:'rgba(180,83,9,.13)', col:'#b45309' },
-  dumbbell: { lbl:'Fitness', svg:'<path d="M6.5 6.5L17.5 17.5M3 10l4-4M17 14l4-4M5 12l-2-2M21 12l-2-2"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
-  laptop:   { lbl:'Tech', svg:'<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/>', bg:'rgba(71,85,105,.13)', col:'#475569' },
-  piggy:    { lbl:'Savings', svg:'<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
-  tag:      { lbl:'Other', svg:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>', bg:'rgba(100,116,139,.13)', col:'#64748b' }
+  utensils:  { lbl:'Food & Dining', svg:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 002-2V2M7 2v20M21 15V2a5 5 0 00-5 5v6c0 1.1.9 2 2 2h3v7"/>', bg:'rgba(180,123,30,.14)', col:'#b47b1e' },
+  coffee:    { lbl:'Coffee / Tea', svg:'<path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3"/>', bg:'rgba(146,64,14,.12)', col:'#92400e' },
+  car:       { lbl:'Car / Fuel', svg:'<path d="M14 16H9m10 0h3v-3.15a1 1 0 00-.84-.99L16 11l-2.7-3.6a1 1 0 00-.8-.4H5.24a2 2 0 00-1.8 1.1l-.8 1.63A6 6 0 002 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>', bg:'rgba(15,76,58,.12)', col:'#0f4c3a' },
+  bike:      { lbl:'Bike / Commute', svg:'<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6h-3l-2 6h6l2.5 5.5M5.5 17.5L10 12"/>', bg:'rgba(15,118,110,.12)', col:'#0f766e' },
+  fuel:      { lbl:'Petrol / Diesel', svg:'<path d="M3 22V6a2 2 0 012-2h8a2 2 0 012 2v16M3 22h12M6 8h6v4H6zM15 10h2a2 2 0 012 2v5a1.5 1.5 0 003 0v-7l-3-3"/>', bg:'rgba(217,119,6,.13)', col:'#b45309' },
+  wrench:    { lbl:'Maintenance', svg:'<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>', bg:'rgba(71,85,105,.13)', col:'#475569' },
+  zap:       { lbl:'Electricity / Bills', svg:'<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>', bg:'rgba(3,105,161,.12)', col:'#0369a1' },
+  phone:     { lbl:'Mobile / Recharge', svg:'<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>', bg:'rgba(2,132,199,.12)', col:'#0284c7' },
+  wifi:      { lbl:'Internet / WiFi', svg:'<path d="M5 12.55a11 11 0 0114.08 0M1.42 9a16 16 0 0121.16 0M8.53 16.11a6 6 0 016.95 0M12 20h.01"/>', bg:'rgba(79,70,229,.12)', col:'#4f46e5' },
+  droplet:   { lbl:'Water Bill', svg:'<path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/>', bg:'rgba(14,165,233,.13)', col:'#0284c7' },
+  flame:     { lbl:'Cooking Gas', svg:'<path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 002.5 2.5z"/>', bg:'rgba(234,88,12,.13)', col:'#c2410c' },
+  home:      { lbl:'Home / Rent', svg:'<path d="M3 10l9-7 9 7v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>', bg:'rgba(15,76,58,.12)', col:'#0f4c3a' },
+  bag:       { lbl:'Shopping', svg:'<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/>', bg:'rgba(159,18,57,.11)', col:'#9f1239' },
+  heart:     { lbl:'Health / Wellness', svg:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>', bg:'rgba(190,18,60,.11)', col:'#be123c' },
+  medkit:    { lbl:'Medical / Pharmacy', svg:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2M12 11v6M9 14h6"/>', bg:'rgba(225,29,72,.12)', col:'#be123c' },
+  shield:    { lbl:'Insurance', svg:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', bg:'rgba(4,120,87,.12)', col:'#047857' },
+  bank:      { lbl:'Loans / EMIs', svg:'<path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/>', bg:'rgba(71,85,105,.13)', col:'#475569' },
+  trending:  { lbl:'SIP / Mutual Fund', svg:'<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>', bg:'rgba(4,120,87,.13)', col:'#047857' },
+  piggy:     { lbl:'Reserve / RD', svg:'<path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
+  coins:     { lbl:'PPF / SSY / APY', svg:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>', bg:'rgba(180,123,30,.14)', col:'#b47b1e' },
+  wallet:    { lbl:'Emergency / Cash', svg:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h2"/>', bg:'rgba(15,76,58,.12)', col:'#0f4c3a' },
+  baby:      { lbl:'Kids / Baby', svg:'<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 005 0"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
+  users:     { lbl:'Family / Parents', svg:'<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>', bg:'rgba(91,75,138,.12)', col:'#5b4b8a' },
+  book:      { lbl:'Education', svg:'<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>', bg:'rgba(3,105,161,.12)', col:'#0369a1' },
+  plane:     { lbl:'Travel', svg:'<path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>', bg:'rgba(2,132,199,.12)', col:'#0284c7' },
+  film:      { lbl:'Entertainment', svg:'<rect x="2" y="2" width="20" height="20" rx="2.18"/><path d="M7 2v20M17 2v20M2 12h20"/>', bg:'rgba(91,75,138,.12)', col:'#5b4b8a' },
+  gift:      { lbl:'Festivals / Gifts', svg:'<path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7"/>', bg:'rgba(180,83,9,.13)', col:'#b45309' },
+  dumbbell:  { lbl:'Fitness / Gym', svg:'<path d="M6.5 6.5L17.5 17.5M3 10l4-4M17 14l4-4M5 12l-2-2M21 12l-2-2"/>', bg:'rgba(13,148,136,.12)', col:'#0d9488' },
+  laptop:    { lbl:'Tech / Gadgets', svg:'<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/>', bg:'rgba(71,85,105,.13)', col:'#475569' },
+  doc:       { lbl:'Tax / Annual', svg:'<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>', bg:'rgba(71,85,105,.13)', col:'#475569' },
+  briefcase: { lbl:'Work / Business', svg:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/>', bg:'rgba(30,58,95,.12)', col:'#1e3a5f' },
+  tag:       { lbl:'Other', svg:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>', bg:'rgba(100,116,139,.13)', col:'#64748b' }
 };
 const MS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSH = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -325,7 +342,7 @@ const Store = {
             this.data = this.blankState();
             UI.applyAppearance();
             UI.setSyncStatus('Locked', '');
-            PinLock.showLock(res.waitSec || 0, onReady);
+            PinLock.showLock(res.waitSec || 0, () => { if (onReady) onReady(true); });
             return;
           }
           this.sheetUrl = (res && res.sheetUrl) || '';
@@ -337,13 +354,15 @@ const Store = {
           if (isNewUser) this.save(true);
           UI.setSyncStatus('Synced', 'ok');
           if (PinLock.enabled) localStorage.removeItem(this.KEY);
-          if (onReady) onReady();
+          if (onReady) onReady(true);
         })
         .withFailureHandler(err => {
           UI.setSyncStatus('Sync Error', 'err');
           UI.toast('Drive sync error: ' + err.message, 'err');
-          this.hydrate(localStorage.getItem(this.KEY), true);
-          if (onReady) onReady();
+          // Never wipe live in-memory data (e.g. PIN mode where localStorage cache is cleared!)
+          const hasLive = this.data && (this.data.transactions.length || this.data.accounts.length || this.data.budgets.length);
+          if (!hasLive) this.hydrate(localStorage.getItem(this.KEY), true);
+          if (onReady) onReady(false, err);
         })
         .loadAppState();
     } else {
@@ -495,6 +514,17 @@ const Ledger = {
   isLoansCat(cat) {
     return cat === 'Loans & EMIs' || cat === this.loansCatName();
   },
+  isLoanActiveInCycle(loan, y, m) {
+    if (!loan || !loan.startMonth || !/^\d{4}-\d{2}$/.test(loan.startMonth)) return true;
+    const { end } = this.cycle(y, m);
+    const cycYM = end.slice(0, 7);
+    return cycYM >= loan.startMonth;
+  },
+  fmtStartMonth(ym) {
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return '';
+    const [yy, mm] = ym.split('-').map(Number);
+    return `${MSH[(mm - 1) || 0]} ${yy}`;
+  },
   loanStats(loan) {
     const linked = Store.data.transactions.filter(t => t.type === 'Expense' && (t.loanId === loan.id || (this.isLoansCat(t.category) && (t.subCategory || '').toLowerCase() === (loan.name || '').toLowerCase())));
     const distinctMonths = new Set(linked.map(t => (t.date || '').slice(0, 7)).filter(Boolean)).size;
@@ -574,6 +604,7 @@ const Ledger = {
       if (!this.isPresetPaid(tx, b)) amt += Number(b.amount) || 0;
     });
     Store.data.loans.forEach(l => {
+      if (!this.isLoanActiveInCycle(l, y, m)) return;
       const st = this.loanStats(l);
       if (st.remMonths > 0 && !st.paidThisCycle) amt += Number(l.emi) || 0;
     });
@@ -666,7 +697,7 @@ const Ledger = {
       });
     };
 
-    const activeLoans = Store.data.loans.filter(l => this.loanStats(l).remMonths > 0);
+    const activeLoans = Store.data.loans.filter(l => this.isLoanActiveInCycle(l, y, m) && this.loanStats(l).remMonths > 0);
     makeSysRow('loans', 'Loans & EMIs', 'Need', 'reset',
       activeLoans.map(l => ({ name: l.name, amount: Number(l.emi) || 0, refType: 'loan', refId: l.id })),
       { isPreset: true });
@@ -676,6 +707,23 @@ const Ledger = {
     makeSysRow('rds', 'Recurring Deposits', 'Need', 'reset',
       activeRDs.map(r => ({ name: r.name, amount: Number(r.amount) || 0, refType: 'rd', refId: r.id, rdId: r.id })),
       { isPreset: true, isSavings: true });
+
+    // Surface non-RD Savings (APY, SSA, PPF, SIP, Transfer splits) so they appear in Budget clearly!
+    const cycSavTx = this.cycleTxns(y, m).filter(t => t.type === 'Savings');
+    const otherSavMap = {};
+    cycSavTx.forEach(t => {
+      const hitRD = Store.data.rds.find(r => (t.rdId && t.rdId === r.id) || (t.subCategory && t.subCategory.toLowerCase() === (r.name || '').toLowerCase()));
+      if (!hitRD) {
+        const lbl = (t.subCategory || 'Other Savings').trim();
+        otherSavMap[lbl] = (otherSavMap[lbl] || 0) + (Number(t.amount) || 0);
+      }
+    });
+    const otherSavEntries = Object.entries(otherSavMap).filter(([, v]) => v > 0);
+    if (otherSavEntries.length) {
+      makeSysRow('other_sav', 'Savings & Investments', 'Need', 'reset',
+        otherSavEntries.map(([name, amount]) => ({ name, amount: Math.round(amount) })),
+        { isPreset: false, isSavings: true });
+    }
 
     // Group annual sinking funds properly by kind — Insurance NEVER shows under Festivals!
     const evGroups = [
@@ -737,7 +785,7 @@ const Analytics = {
     const tx = Ledger.cycleTxns(y, m);
     const inc = tx.filter(t => t.type === 'Income').reduce((s, t) => s + t.amount, 0);
     const sav = tx.filter(t => t.type === 'Savings').reduce((s, t) => s + t.amount, 0);
-    const exps = tx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation');
+    const exps = tx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve);
     const totExp = exps.reduce((s, t) => s + t.amount, 0);
     const bList = Ledger.effectiveBudgets(y, m);
     const clsMap = {}; bList.forEach(b => clsMap[b.category] = b.cls);
@@ -901,7 +949,7 @@ const UI = {
     let sysIcon = '', sysDef = '';
     const sysMap = (Store.data && Store.data.settings && Store.data.settings.sysBudgetMeta) || {};
     const sysDefaults = {
-      loans:'Loans & EMIs', rds:'Recurring Deposits',
+      loans:'Loans & EMIs', rds:'Recurring Deposits', other_sav:'Savings & Investments',
       ev_insurance:'Insurance (Annual)', ev_school:'School Fees (Annual)',
       ev_tax:'Annual Bills & Tax', ev_festival:'Festivals & Birthdays'
     };
@@ -958,7 +1006,7 @@ const UI = {
     el('toast-msg').textContent = msg;
     el('toast-undo').style.display = allowUndo ? 'inline-block' : 'none';
     const t = el('toast'); t.className = `toast ${kind} show`;
-    clearTimeout(t._t); t._t = setTimeout(() => { t.classList.remove('show'); if (allowUndo) Store.undoItem = null; }, allowUndo ? 5500 : 2800);
+    clearTimeout(t._t); t._t = setTimeout(() => { t.classList.remove('show'); if (allowUndo) { Store.undoItem = null; Store.undoChildren = []; } }, allowUndo ? 5500 : 2800);
   },
   confirm(title, msg) {
     return new Promise(res => { this._confirmResolve = res; el('cf-title').textContent = title; el('cf-msg').textContent = msg; el('m-confirm').classList.add('open'); });
@@ -1165,6 +1213,7 @@ const Views = {
         }
       });
       Store.data.loans.forEach(l => {
+        if (!Ledger.isLoanActiveInCycle(l, Store.year, Store.month)) return;
         const st = Ledger.loanStats(l);
         if (st.remMonths <= 0 || st.paidThisCycle) return;
         const dueISO = Ledger.dueDateInCycle(l.dueDay, Store.year, Store.month);
@@ -1203,6 +1252,7 @@ const Views = {
         bItems.push({ kind:'cc', sort:left, name:c.name, amt, dueTxt: left===0?'Today':left===1?'Tomorrow':`Due ${c.dueDay}th`, act:`Modals.openPayCC(${escJs(c.name)},${amt})`, lbl:'Pay' });
       });
       Store.data.loans.forEach(l => {
+        if (!Ledger.isLoanActiveInCycle(l, Store.year, Store.month)) return;
         const st = Ledger.loanStats(l);
         if (st.remMonths <= 0 || st.paidThisCycle) return;
         const left = daysUntil(l.dueDay || 10);
@@ -1227,7 +1277,7 @@ const Views = {
     const billedCCDue = Store.data.creditCards.reduce((s, c) => s + Ledger.ccStatementSplit(c, end).billed, 0);
     const totalDues = upcomingFixed + billedCCDue;
     const dueCount = (billedCCDue > 0 ? Store.data.creditCards.filter(c => Ledger.ccStatementSplit(c, end).billed > 0).length : 0)
-      + Store.data.loans.filter(l => { const st = Ledger.loanStats(l); return st.remMonths > 0 && !st.paidThisCycle; }).length
+      + Store.data.loans.filter(l => { if (!Ledger.isLoanActiveInCycle(l, Store.year, Store.month)) return false; const st = Ledger.loanStats(l); return st.remMonths > 0 && !st.paidThisCycle; }).length
       + Store.data.rds.filter(r => { const st = Ledger.rdStats(r); return st.remMonths > 0 && !st.paidThisCycle; }).length;
     const ytdSav = Store.data.transactions.filter(t => t.type === 'Savings' && t.date.startsWith(String(Store.year))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
@@ -1250,9 +1300,10 @@ const Views = {
         else if (safePct <= 25) safeCard.classList.add('state-tight');
       }
     }
+    if (el('ks-safe')) el('ks-safe').title = `Safe to Spend = Income (${UI.mask(UI.inr(a.inc))}) − Expenses (${UI.mask(UI.inr(a.totExp))}) − Savings (${UI.mask(UI.inr(a.sav))}) − Pending Fixed (${UI.mask(UI.inr(upcomingFixed))})`;
     if (el('ks-safe-bar')) el('ks-safe-bar').style.width = `${Math.max(0, Math.min(100, a.inc > 0 ? safePct : 0))}%`;
     el('k-avail').textContent = UI.maskKpi('safe', UI.inr(avail));
-    el('k-avail-sub').textContent = `${a.remDays}d left`;
+    el('k-avail-sub').textContent = `${a.remDays}d left · ${upcomingFixed > 0 ? UI.maskKpi('safe', UI.inr(upcomingFixed)) + ' due' : 'No dues'}`;
     el('k-safe-day').textContent = `${UI.maskKpi('safe', UI.inr(safeDay))}/day`;
 
     // Subtle Cycle Expense pace tinting (calm surface + 3px top accent stripe)
@@ -1435,8 +1486,8 @@ const Views = {
       </div>`;
     }).join('') : '<div class="empty"><p>No budgets configured yet.</p><button class="btn btn-primary btn-sm" onclick="Router.go(\'budget\')">Set Budgets</button></div>') + dashUnbgtHtml;
 
-    // Row 4: Activity List (Recent 5 / Top 5 toggle) & Curated Doughnut
-    const expsAll = a.tx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation');
+    // Row 4: Activity List (Recent 5 / Top 5 toggle — strictly excludes Savings, Investments, Transfers, Bridges & Reserves!)
+    const expsAll = a.tx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve && !t.isBridge && !['Savings','Investments','Reserve','Reserves','Transfer','Income'].includes(t.category));
     const actList = this.actMode === 'top'
       ? [...expsAll].sort((x, y) => y.amount - x.amount).slice(0, 5)
       : [...expsAll].sort((x, y) => y.date.localeCompare(x.date) || (Number(y.ts)||0) - (Number(x.ts)||0)).slice(0, 5);
@@ -1606,26 +1657,34 @@ const Views = {
     const sortMode = Store.loadPrefs().bgtSort || 'default';
     if (el('bgt-sort')) el('bgt-sort').value = sortMode;
 
-    // Measure actual RD deposits separately so Recurring Deposits never distort Expense totals
-    const rdRow = a.bList.find(b => b.isSavings);
+    // Measure actual RD & non-RD Savings deposits separately so they never distort Expense totals
+    const rdRow = a.bList.find(b => b.sysKey === 'rds');
     const rdCatName = rdRow ? rdRow.category : 'Recurring Deposits';
-    const rdSubSpent = {};
-    const rdTotalSpent = a.tx.filter(t => t.type === 'Savings').reduce((s, t) => {
+    const otherSavRow = a.bList.find(b => b.sysKey === 'other_sav');
+    const otherSavCatName = otherSavRow ? otherSavRow.category : 'Savings & Investments';
+    const rdSubSpent = {}, otherSavSubSpent = {};
+    let rdTotalSpent = 0, otherSavTotalSpent = 0;
+    a.tx.filter(t => t.type === 'Savings').forEach(t => {
+      const amt = Number(t.amount) || 0;
       const hitRD = Store.data.rds.find(r => (t.rdId && t.rdId === r.id) || (t.subCategory && t.subCategory.toLowerCase() === (r.name || '').toLowerCase()));
       if (hitRD) {
         const key = `${rdCatName}|${hitRD.name.toLowerCase()}`;
-        rdSubSpent[key] = (rdSubSpent[key] || 0) + (Number(t.amount) || 0);
-        return s + (Number(t.amount) || 0);
+        rdSubSpent[key] = (rdSubSpent[key] || 0) + amt;
+        rdTotalSpent += amt;
+      } else {
+        const lbl = (t.subCategory || 'Other Savings').trim();
+        const key = `${otherSavCatName}|${lbl.toLowerCase()}`;
+        otherSavSubSpent[key] = (otherSavSubSpent[key] || 0) + amt;
+        otherSavTotalSpent += amt;
       }
-      return s;
-    }, 0);
-    const spentOf = b => b.isSavings ? rdTotalSpent : (a.catTot[b.category] || 0);
+    });
+    const spentOf = b => b.sysKey === 'rds' ? rdTotalSpent : (b.sysKey === 'other_sav' ? otherSavTotalSpent : (a.catTot[b.category] || 0));
 
     const sumExpCats = a.bList.filter(b => !b.isSavings).reduce((s, b) => s + b.eff, 0);
     const sumCats = a.bList.reduce((s, b) => s + b.eff, 0);
     const cap = Number(Store.data.settings.monthlyBudgetCap) || 0;
     const tot = cap > 0 ? cap : sumCats;
-    const used = a.totExp + rdTotalSpent;
+    const used = a.totExp + rdTotalSpent + otherSavTotalSpent;
     const pct = tot > 0 ? Math.round(used / tot * 100) : 0;
     const col = pct > 95 ? 'var(--rose)' : pct > 75 ? 'var(--amber)' : 'var(--emerald)';
 
@@ -1672,6 +1731,20 @@ const Views = {
         </div>
       </div>`;
 
+    // Render 50-30-20 & Japanese Kakeibo Budgeting Rule Bar
+    const rBar = el('bgt-rules-bar');
+    if (rBar) {
+      const ruleBase = wfInc > 0 ? wfInc : (cap > 0 ? cap : Math.max(tot, 50000));
+      const curRule = (Store.data.settings && Store.data.settings.budgetRule) || '503020';
+      const r503020 = `Needs ${UI.mask(UI.inr(Math.round(ruleBase * 0.5)))} · Wants ${UI.mask(UI.inr(Math.round(ruleBase * 0.3)))} · Wealth ${UI.mask(UI.inr(Math.round(ruleBase * 0.2)))}`;
+      const rKak = `Survival ${UI.mask(UI.inr(Math.round(ruleBase * 0.5)))} · Optional ${UI.mask(UI.inr(Math.round(ruleBase * 0.2)))} · Growth ${UI.mask(UI.inr(Math.round(ruleBase * 0.1)))} · Reserves ${UI.mask(UI.inr(Math.round(ruleBase * 0.2)))}`;
+      rBar.innerHTML = `
+        <span style="font-weight:700;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.03em">Guide:</span>
+        <button type="button" class="rule-pill ${curRule==='503020'?'active':''}" onclick="Store.data.settings.budgetRule='503020';Store.save();Views.budget()">50-30-20</button>
+        <button type="button" class="rule-pill ${curRule==='kakeibo'?'active':''}" onclick="Store.data.settings.budgetRule='kakeibo';Store.save();Views.budget()">Kakeibo</button>
+        <span style="color:var(--text-2);font-size:.74rem">${curRule === 'kakeibo' ? rKak : r503020}</span>`;
+    }
+
     // Pending Fixed Presets count on button (desktop & mobile menu)
     const tx = Ledger.cycleTxns(Store.year, Store.month);
     const pendPresets = Store.data.budgets.filter(b => b.isPreset && b.amount > 0 && !Ledger.isPresetPaid(tx, b)).length;
@@ -1679,12 +1752,12 @@ const Views = {
     el('btnLogPresets').textContent = presetTxt;
     if (el('bm-presets-btn')) el('bm-presets-btn').textContent = presetTxt;
 
-    // Multi-Select Carry Forward Dropdown
+    // Multi-Select "Leftover from last month" Dropdown
     const cf = Ledger.carryForward(Store.year, Store.month), mode = Store.data.settings.cfMode, tgts = Store.data.settings.cfTargets || [];
     const swept = Ledger.sweepSurplus(Store.year, Store.month);
-    const cfTxt = mode === 'off' ? 'Carry Fwd: Off ▾' : mode === 'save' ? `Carry Fwd: Save ▾` : `Carry Fwd (${tgts.length}) ▾`;
+    const cfTxt = mode === 'off' ? 'Leftover: Off ▾' : mode === 'save' ? `Leftover: Save ▾` : `Leftover (${tgts.length}) ▾`;
     el('cfBtn').textContent = cfTxt;
-    if (el('bm-cf-btn')) el('bm-cf-btn').textContent = mode === 'off' ? 'Carry Forward (Off)' : mode === 'save' ? 'Carry Forward (Save)' : `Carry Forward (${tgts.length})`;
+    if (el('bm-cf-btn')) el('bm-cf-btn').textContent = mode === 'off' ? 'Leftover (Off)' : mode === 'save' ? 'Leftover (Save)' : `Leftover (${tgts.length})`;
     el('cfMenu').innerHTML = `
       <div style="font-size:.76rem;font-weight:700;margin-bottom:6px">Prev Cycle Surplus: <span class="tnum" style="color:${cf>=0?'var(--emerald)':'var(--rose)'}">${UI.mask((cf>=0?'+':'')+UI.inr(cf))}</span></div>
       ${swept > 0 ? `<div style="font-size:.71rem;color:var(--emerald);margin-bottom:6px">Swept to Savings: <strong class="tnum">${UI.mask(UI.inr(swept))}</strong></div>` : ''}
@@ -1728,7 +1801,9 @@ const Views = {
     const unbgtSub = unbgtEntries.map(([c]) => c).join(', ');
     const subSpentVal = (b, s) => {
       const key = `${b.category}|${s.name.toLowerCase()}`;
-      return b.isSavings ? (rdSubSpent[key] || 0) : (a.subCatTot[key] || 0);
+      if (b.sysKey === 'rds') return rdSubSpent[key] || 0;
+      if (b.sysKey === 'other_sav') return otherSavSubSpent[key] || 0;
+      return a.subCatTot[key] || 0;
     };
 
     el('bgt-tbody').innerHTML = sortedList.map(b => {
@@ -1745,7 +1820,7 @@ const Views = {
         const ssp = subSpentVal(b, s);
         const spct = s.amount > 0 ? Math.round(ssp / s.amount * 100) : (ssp > 0 ? 100 : 0);
         return `<tr class="sub-bgt-row">
-          <td><span class="sub-bgt-name">&lfloor; ${esc(s.name)}</span></td>
+          <td><span class="sub-bgt-name">&lfloor; ${esc(s.name)}</span>${s.isFixed ? '<span class="bgt-micro fix" title="Fixed monthly subcategory preset">F</span>' : ''}</td>
           <td class="num">${UI.mask(UI.inr(s.amount))}</td>
           <td class="num">${UI.mask(UI.inr(ssp))}</td>
           <td class="num" style="color:${s.amount-ssp<0?'var(--rose)':'var(--emerald)'}">${UI.mask(UI.inr(s.amount - ssp))}</td>
@@ -1906,9 +1981,12 @@ const Views = {
 
   accounts() {
     const { start, end } = Ledger.cycle(Store.year, Store.month);
-    const { bank, cc } = Ledger.balancesUpTo(end);
-    const td = DateUtil.today();
-    const isCurrentCycle = (td >= start && td <= end);
+    const { start, end } = Ledger.cycle(Store.year, Store.month);
+    const tdAcc = DateUtil.today();
+    const isCurrentCycle = (tdAcc >= start && tdAcc <= end);
+    const balCutoff = isCurrentCycle ? tdAcc : end;
+    const { bank, cc } = Ledger.balancesUpTo(balCutoff);
+    const td = tdAcc;
     const totBank = Object.values(bank).reduce((s, v) => s + v, 0);
     const totCC = Object.values(cc).reduce((s, v) => s + v, 0);
     const totLoan = Store.data.loans.reduce((s, l) => s + Ledger.loanStats(l).remPayable, 0);
@@ -1972,15 +2050,18 @@ const Views = {
     el('loan-sub').textContent = `${Store.data.loans.length} loan(s) · Active EMI: ${UI.mask(UI.inr(actEmi))}/mo · Two-way synced with Transactions`;
     el('acc-loans').innerHTML = Store.data.loans.length ? Store.data.loans.map(l => {
       const st = Ledger.loanStats(l), pct = Math.round(st.paidMonths / l.tenure * 100);
+      const isFuture = !Ledger.isLoanActiveInCycle(l, Store.year, Store.month);
+      const tagCls = st.remMonths === 0 ? 't-ok' : (isFuture ? 't-neu' : (st.paidThisCycle ? 't-ok' : 't-warn'));
+      const tagTxt = st.remMonths === 0 ? 'Closed' : (isFuture ? `Starts ${Ledger.fmtStartMonth(l.startMonth)}` : (st.paidThisCycle ? 'Paid' : `Due ${l.dueDay}th`));
       return `<div class="loan-tile">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
           <strong style="font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0" title="${esc(l.name)}">${esc(l.name)}</strong>
-          <span class="tag ${st.remMonths===0?'t-ok':st.paidThisCycle?'t-ok':'t-warn'}" style="flex-shrink:0">${st.remMonths===0?'Closed':st.paidThisCycle?'Paid':'Due '+l.dueDay+'th'}</span>
+          <span class="tag ${tagCls}" style="flex-shrink:0">${tagTxt}</span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
           <strong class="tnum" style="color:var(--accent);font-size:.92rem">${UI.mask(UI.inr(l.emi))}/mo</strong>
           <div style="display:flex;align-items:center;gap:4px">
-            ${st.remMonths>0 && !st.paidThisCycle ? `<button class="btn btn-primary btn-xs" onclick="Actions.payLoan(${escJs(l.id)})">Pay EMI</button>` : ''}
+            ${st.remMonths>0 && !st.paidThisCycle && !isFuture ? `<button class="btn btn-primary btn-xs" onclick="Actions.payLoan(${escJs(l.id)})">Pay EMI</button>` : ''}
             <button class="act-btn" onclick="Modals.openLoan(${escJs(l.id)})" aria-label="Edit loan">${ICONS.edit}</button>
             <button class="act-btn del" onclick="Actions.delLoan(${escJs(l.id)})" aria-label="Delete loan">${ICONS.trash}</button>
           </div>
@@ -1993,14 +2074,15 @@ const Views = {
       </div>`;
     }).join('') : '<div class="empty"><p>No loans or EMIs tracked yet.</p></div>';
 
-    const actRd = Store.data.rds.filter(r => Ledger.rdStats(r).remMonths > 0).reduce((s, r) => s + r.amount, 0);
+    const actRd = Store.data.rds.filter(r => Ledger.rdStats(r).remMonths > 0 && !r.isReserve).reduce((s, r) => s + r.amount, 0);
+    const actResRd = Store.data.rds.filter(r => Ledger.rdStats(r).remMonths > 0 && r.isReserve).reduce((s, r) => s + r.amount, 0);
     const totRdCorpus = Store.data.rds.reduce((s, r) => s + Ledger.rdStats(r).deposited, 0);
-    el('rd-sub').textContent = `${Store.data.rds.length} RD(s) · Monthly: ${UI.mask(UI.inr(actRd))}/mo · Total Deposited: ${UI.mask(UI.inr(totRdCorpus))}`;
+    el('rd-sub').textContent = `${Store.data.rds.length} RD(s) · Savings: ${UI.mask(UI.inr(actRd))}/mo${actResRd ? ` · Reserve: ${UI.mask(UI.inr(actResRd))}/mo` : ''} · Corpus: ${UI.mask(UI.inr(totRdCorpus))}`;
     el('acc-rds').innerHTML = Store.data.rds.length ? Store.data.rds.map(r => {
       const st = Ledger.rdStats(r), pct = Math.round(st.paidMonths / r.tenure * 100);
       return `<div class="rd-tile">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
-          <strong style="font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0" title="${esc(r.name)}">${esc(r.name)}</strong>
+          <strong style="font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0" title="${esc(r.name)}">${esc(r.name)}${r.isReserve ? ' <span class="tag t-warn" style="margin-left:4px;font-size:.6rem">Reserve</span>' : ''}</strong>
           <span class="tag ${st.remMonths===0?'t-ok':st.paidThisCycle?'t-ok':'t-warn'}" style="flex-shrink:0">${st.remMonths===0?'Matured':st.paidThisCycle?'Deposited':'Pending'}</span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
@@ -2059,6 +2141,9 @@ const Modals = {
       el('mt-via-lbl').textContent = 'Paid From'; el('mt-to-wrap').style.display = 'none';
       el('mt-via').innerHTML = optHtml([...bIds, ...cIds]);
     }
+    if (el('mt-bridge-wrap')) el('mt-bridge-wrap').style.display = (t === 'Transfer') ? 'block' : 'none';
+    if (el('mt-bridge') && t !== 'Transfer') el('mt-bridge').checked = false;
+    if (el('mt-from-res') && t !== 'Expense') el('mt-from-res').checked = false;
     if (el('mt-split-toggle-wrap')) { el('mt-split-toggle-wrap').style.display = (!this.editTxnId && t === 'Expense') ? 'flex' : 'none'; if (t !== 'Expense') { el('mt-split-chk').checked = false; el('mt-split-box').classList.remove('open'); } }
     this.onCatChange(); this.guardTransfer(); this.updateViaBal();
   },
@@ -2105,10 +2190,45 @@ const Modals = {
     const lSubs = Ledger.isLoansCat(cat) ? Store.data.loans.map(l => l.name) : [];
     const rSubs = cat === 'Savings' ? Store.data.rds.map(r => r.name) : [];
     const txSubs = Store.data.transactions.filter(t => t.category === cat && t.subCategory).map(t => t.subCategory);
-    const all = [...new Set([...(BASE_SUBS[cat] || []), ...cust, ...pSubs, ...bSubs, ...lSubs, ...rSubs, ...txSubs])];
-    el('mt-sub-list').innerHTML = all.map(s => `<option value="${esc(s)}">`).join('');
+    const all = [...new Set([...(BASE_SUBS[cat] || []), ...cust, ...pSubs, ...bSubs, ...lSubs, ...rSubs, ...txSubs])].filter(Boolean);
+    const subSel = el('mt-sub-sel'), subInp = el('mt-sub');
+    if (subSel) {
+      const curVal = subInp ? subInp.value.trim() : '';
+      subSel.innerHTML = `<option value="">Select subcategory...</option>` +
+        all.map(s => `<option value="${esc(s)}"${s === curVal ? ' selected' : ''}>${esc(s)}</option>`).join('') +
+        `<option value="__OTHER__">Others (Add new...)</option>`;
+      if (curVal && !all.includes(curVal)) {
+        subSel.value = '__OTHER__';
+        if (subInp) subInp.style.display = 'block';
+      } else if (subInp) {
+        subInp.style.display = 'none';
+      }
+    }
     if (el('mt-split-chk') && el('mt-split-chk').checked) this.updateSplitHint();
     this.checkPreset();
+  },
+  onSubSelChange() {
+    const subSel = el('mt-sub-sel'), subInp = el('mt-sub');
+    if (!subSel || !subInp) return;
+    if (subSel.value === '__OTHER__') {
+      subInp.value = '';
+      subInp.style.display = 'block';
+      subInp.focus();
+    } else {
+      subInp.value = subSel.value;
+      subInp.style.display = 'none';
+      // Smart per-subcategory default account memory (e.g. Car Fuel -> CC1, Bike Fuel -> Salary Account!)
+      const cat = el('mt-cat').value, sub = subSel.value;
+      if (!this.editTxnId && cat && sub && Store.data.settings.subCatViaMap) {
+        const memVia = Store.data.settings.subCatViaMap[`${cat}|${sub.toLowerCase()}`];
+        if (memVia && [...el('mt-via').options].some(o => o.value === memVia)) {
+          el('mt-via').value = memVia;
+          this.guardTransfer();
+          this.updateViaBal();
+        }
+      }
+      this.checkPreset();
+    }
   },
   updateAmtMath() {
     const out = el('mt-amt-math'); if (!out) return;
@@ -2242,11 +2362,12 @@ const Modals = {
       el('mt-split-hint').textContent = '';
     }
   },
-  addSplitRow(cat = '', amt = '') {
-    const cats = [...new Set([...Ledger.effectiveBudgets(Store.year, Store.month).map(b => b.category), ...Object.keys(BASE_SUBS).filter(c => !['Income','Savings','Transfer'].includes(c))])];
+  addSplitRow(cat = '', amt = '', sub = '') {
+    const cats = [...new Set([...Ledger.effectiveBudgets(Store.year, Store.month).filter(b => !b.isSavings).map(b => b.category), ...Object.keys(BASE_SUBS).filter(c => !['Income','Savings','Transfer'].includes(c))])];
     const row = document.createElement('div');
     row.className = 'split-row-n';
     row.innerHTML = `<select class="sp-cat" onchange="Modals.updateSplitHint()">${cats.map(c => `<option value="${esc(c)}"${c===cat?' selected':''}>${esc(c)}</option>`).join('')}</select>
+      <input type="text" class="sp-sub" placeholder="Subcategory" value="${esc(sub)}">
       <input type="number" class="sp-amt" step="0.01" min="0" placeholder="Split ₹" value="${esc(amt)}" oninput="Modals.updateSplitHint()" onkeydown="Modals.onRepeatKey(event,'split')">
       <button type="button" class="act-btn del" onclick="this.parentElement.remove();Modals.updateSplitHint()" aria-label="Remove split">&times;</button>`;
     el('mt-split-rows').appendChild(row);
@@ -2326,12 +2447,18 @@ const Modals = {
       el('mt-cat').value = t.category; this.onCatChange(false); el('mt-sub').value = t.subCategory || '';
       el('mt-via').value = t.via; this.guardTransfer(); el('mt-to').value = t.to || ''; el('mt-note').value = t.note || '';
       if (el('mt-reimb')) el('mt-reimb').checked = !!t.reimbursable;
-      autoOpenMore = !!(t.subCategory || t.reimbursable);
+      if (el('mt-from-res')) el('mt-from-res').checked = !!t.fromReserve;
+      if (el('mt-bridge')) el('mt-bridge').checked = !!t.isBridge;
+      autoOpenMore = !!(t.subCategory || t.reimbursable || t.fromReserve || t.isBridge);
     } else {
       this.setTxnType(presetType || 'Expense');
       el('mt-date').value = DateUtil.today();
       el('mt-amt').value = ''; el('mt-sub').value = ''; el('mt-note').value = '';
       if (el('mt-reimb')) el('mt-reimb').checked = false;
+      if (el('mt-from-res')) el('mt-from-res').checked = false;
+      if (el('mt-bridge')) el('mt-bridge').checked = false;
+      if (el('mt-sub-sel')) el('mt-sub-sel').value = '';
+      if (el('mt-sub')) el('mt-sub').style.display = 'none';
       if (presetVia) { el('mt-via').value = presetVia; this.guardTransfer(); }
     }
     this.renderFreqChips(); this.populateTagList();
@@ -2412,7 +2539,7 @@ const Modals = {
     if (el('ab-storage')) el('ab-storage').textContent = (typeof WebAuth !== 'undefined' && WebAuth.isCloud()) ? 'Google Drive (PaisaPal_Database)' : (IS_GAS ? 'Google Drive (Apps Script)' : 'Local Demo');
     if (el('ab-acc')) el('ab-acc').textContent = Store.userEmail || 'Not signed in';
     if (el('ab-gmail')) el('ab-gmail').textContent = (typeof CloudAPI !== 'undefined' && CloudAPI.hasGmailScope && CloudAPI.hasGmailScope()) ? 'Authorized' : 'Not connected';
-    if (el('ab-pin')) el('ab-pin').textContent = (typeof PinLock !== 'undefined' && PinLock.enabled) ? `Enabled (${PinLock.pinLen || 4}-digit)` : 'Off';
+    if (el('ab-pin')) el('ab-pin').textContent = (typeof PinLock !== 'undefined' && PinLock.enabled) ? `Enabled (${PinLock.len || 4}-digit)` : 'Off';
   },
   openBudgetPrefill(catName) {
     this.openBudget(null, null);
@@ -2484,7 +2611,7 @@ const Modals = {
     this.renderBudgetIconGrid(b.icon || '');
     el('mb-isp').checked = !sysKey && !!b.isPreset; el('mb-psub').value = b.presetSub || ''; el('mb-pvia').value = b.presetVia || Store.primaryBank();
     el('mb-subs-list').innerHTML = '';
-    (b.subs || []).forEach(s => this.addBudgetSubRow(s.name, s.amount, s.refType || '', s.refId || ''));
+    (b.subs || []).forEach(s => this.addBudgetSubRow(s.name, s.amount, s.refType || '', s.refId || '', !!s.isFixed));
     this.syncBudgetSubSum();
     this.open('m-budget');
   },
@@ -2494,7 +2621,7 @@ const Modals = {
     if (Store.data.settings.sysBudgetMeta && Store.data.settings.sysBudgetMeta[sk]) {
       const oldMeta = Store.data.settings.sysBudgetMeta[sk];
       const sysDefaults = {
-        loans:'Loans & EMIs', rds:'Recurring Deposits',
+        loans:'Loans & EMIs', rds:'Recurring Deposits', other_sav:'Savings & Investments',
         ev_insurance:'Insurance (Annual)', ev_school:'School Fees (Annual)',
         ev_tax:'Annual Bills & Tax', ev_festival:'Festivals & Birthdays'
       };
@@ -2508,7 +2635,7 @@ const Modals = {
       UI.toast('Reset to automatic defaults');
     }
   },
-  addBudgetSubRow(name = '', amount = '', refType = '', refId = '') {
+  addBudgetSubRow(name = '', amount = '', refType = '', refId = '', isFixed = false) {
     const row = document.createElement('div');
     row.className = 'sub-edit-row';
     if (refType) row.dataset.refType = refType;
@@ -2519,6 +2646,7 @@ const Modals = {
       : `<button type="button" class="act-btn del" onclick="this.parentElement.remove();Modals.syncBudgetSubSum()" title="Remove" aria-label="Remove subcategory">&times;</button>`;
     row.innerHTML = `<input type="text" class="mb-sub-name" placeholder="Subcategory (e.g. Groceries)" value="${esc(name)}">
       <input type="number" class="mb-sub-amt" min="0" step="1" placeholder="Limit ₹" value="${esc(amount)}" oninput="Modals.syncBudgetSubSum()" onkeydown="Modals.onRepeatKey(event,'bgt-sub')">
+      <label class="sub-fix-lbl" title="Fixed monthly preset subcategory"><input type="checkbox" class="mb-sub-fix"${isFixed?' checked':''}>Fix</label>
       ${delBtn}`;
     el('mb-subs-list').appendChild(row);
     this.syncBudgetSubSum();
@@ -2571,8 +2699,8 @@ const Modals = {
   openReviewInbox() { this.renderReviewInbox(); this.open('m-review'); },
   allocCtx: null,
   _allocSavOpts() {
-    const rds = (Store.data.rds || []).filter(r => Ledger.rdStats(r).remMonths > 0).map(r => ({ val: 'rd:' + r.id, lbl: `${r.name} (RD)`, name: r.name, amt: Number(r.amount) || 0, rdId: r.id }));
-    const std = ['APY', 'SSA', 'PPF', 'NPS', 'FD', 'MF / SIP', 'Emergency Fund', 'Other Savings'].map(n => ({ val: 'sav:' + n, lbl: n, name: n, amt: 0, rdId: '' }));
+    const rds = (Store.data.rds || []).filter(r => Ledger.rdStats(r).remMonths > 0).map(r => ({ val: 'rd:' + r.id, lbl: `${r.name} (${r.isReserve ? 'Reserve RD' : 'RD'})`, name: r.name, amt: Number(r.amount) || 0, rdId: r.id, isReserve: !!r.isReserve }));
+    const std = ['APY', 'SSY (Sukanya)', 'PPF', 'NPS', 'SIP / Mutual Fund', 'FD', 'Emergency Fund', 'Mobile Reserve', 'Bike Maintenance Reserve', 'Car Maintenance Reserve', 'Other Savings'].map(n => ({ val: 'sav:' + n, lbl: n, name: n, amt: 0, rdId: '' }));
     return [...rds, ...std];
   },
   _allocExpCats() {
@@ -2632,8 +2760,12 @@ const Modals = {
     const chips = [
       ...rds.map(r => `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings',${escJs('rd:'+r.id)},${escJs(r.name)},${Number(r.amount)||0})">+ ${esc(r.name)}</button>`),
       `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:APY','APY','')">+ APY</button>`,
-      `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:SSA','SSA','')">+ SSA</button>`,
+      `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:SSY (Sukanya)','SSY','')">+ SSY</button>`,
+      `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:SIP / Mutual Fund','SIP','')">+ SIP</button>`,
       `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:PPF','PPF','')">+ PPF</button>`,
+      `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:Mobile Reserve','Mobile Reserve',300)">+ Mobile ₹300</button>`,
+      `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:Bike Maintenance Reserve','Bike Maintenance',500)">+ Bike Maint</button>`,
+      `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:Car Maintenance Reserve','Car Maintenance',833)">+ Car Maint</button>`,
       `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Expense','Home','Maintenance','')">+ Maintenance</button>`
     ];
     if (el('mat-chips')) el('mat-chips').innerHTML = chips.join('');
@@ -2788,9 +2920,10 @@ const Modals = {
       ...Store.data.creditCards.map(c => ({ id:c.name, lbl:`${c.name} (Card EMI)` }))
     ];
     el('ml-via').innerHTML = vias.map(v => `<option value="${esc(v.id)}">${esc(v.lbl)}</option>`).join('');
-    const l = id ? Store.data.loans.find(x => x.id === id) : { name:'', principal:'', emi:'', tenure:36, basePaid:0, dueDay:10, via:Store.primaryBank() };
+    const l = id ? Store.data.loans.find(x => x.id === id) : { name:'', principal:'', emi:'', tenure:36, basePaid:0, dueDay:10, startMonth:'', via:Store.primaryBank() };
     el('ml-name').value = l.name; el('ml-prin').value = l.principal; el('ml-emi').value = l.emi;
     el('ml-ten').value = l.tenure; el('ml-paid').value = l.basePaid; el('ml-day').value = l.dueDay; el('ml-via').value = l.via;
+    if (el('ml-start')) el('ml-start').value = l.startMonth || '';
     this.open('m-loan');
   },
   toEmiCtx: null,
@@ -2814,9 +2947,25 @@ const Modals = {
     el('te-via').value = vias.some(v => v.id === item.via) ? item.via : vias[0].id;
     const hitCard = Store.data.creditCards.find(c => c.name === el('te-via').value);
     el('te-day').value = hitCard ? (Number(hitCard.dueDay) || 10) : 10;
+    // Default 1st EMI month to NEXT month so newly converted CC EMIs never show as OVERDUE today!
+    const baseYM = (item.date || DateUtil.today()).slice(0, 7);
+    const [by, bm] = baseYM.split('-').map(Number);
+    const nm = bm === 12 ? 1 : bm + 1, ny = bm === 12 ? by + 1 : by;
+    if (el('te-start')) el('te-start').value = `${ny}-${String(nm).padStart(2, '0')}`;
     el('te-log-first').checked = false;
     this.syncEmiPreview(false);
     this.open('m-to-emi');
+  },
+  onTeLogFirstChange(checked) {
+    if (!el('te-start')) return;
+    const baseYM = (this.toEmiCtx && this.toEmiCtx.date ? this.toEmiCtx.date : DateUtil.today()).slice(0, 7);
+    if (checked) el('te-start').value = baseYM;
+    else {
+      const [by, bm] = baseYM.split('-').map(Number);
+      const nm = bm === 12 ? 1 : bm + 1, ny = bm === 12 ? by + 1 : by;
+      el('te-start').value = `${ny}-${String(nm).padStart(2, '0')}`;
+    }
+    this.syncEmiPreview(true);
   },
   syncEmiPreview(manualEmi = false) {
     const tot = parseFloat(el('te-total').value) || 0;
@@ -2836,9 +2985,10 @@ const Modals = {
     const bOpts = Store.data.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
     el('rd-via').innerHTML = bOpts;
     el('rd-to').innerHTML = '<option value="">External / Bank RD</option>' + bOpts;
-    const r = id ? Store.data.rds.find(x => x.id === id) : { name:'', amount:'', tenure:60, basePaid:0, via:Store.primaryBank(), to:'' };
+    const r = id ? Store.data.rds.find(x => x.id === id) : { name:'', amount:'', tenure:60, basePaid:0, via:Store.primaryBank(), to:'', isReserve:false };
     el('rd-name').value = r.name; el('rd-amt').value = r.amount; el('rd-ten').value = r.tenure;
     el('rd-paid').value = r.basePaid; el('rd-via').value = r.via; el('rd-to').value = r.to || '';
+    if (el('rd-reserve')) el('rd-reserve').checked = !!r.isReserve;
     this.open('m-rd');
   },
   openStatement(id, kind) { Views.stmtState = { id, kind, scope:'cycle' }; this.renderStatement(); this.open('m-stmt'); },
@@ -2873,9 +3023,24 @@ const Modals = {
   },
   openReconcile(id, kind, curBal) {
     this.recCtx = { id, kind, curBal };
-    el('mr-title').textContent = `Reconcile ${id}`;
+    el('mr-title').textContent = `Balance Match — ${id}`;
     el('mr-sub').textContent = `App currently shows ${UI.inr(curBal)}`;
     el('mr-val').value = curBal;
+    const bd = el('mr-breakdown');
+    if (bd) {
+      if (kind === 'bank') {
+        const acc = Store.data.accounts.find(a => a.id === id);
+        const op = Number(acc && acc.opening) || 0;
+        const inc = Store.data.transactions.filter(t => t.type === 'Income' && t.via === id).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const exp = Store.data.transactions.filter(t => t.type === 'Expense' && t.via === id).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const trOut = Store.data.transactions.filter(t => (t.type === 'Transfer' || t.type === 'Savings') && t.via === id).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const trIn = Store.data.transactions.filter(t => (t.type === 'Transfer' || t.type === 'Savings') && t.to === id).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        bd.innerHTML = `Opening: <strong>${UI.mask(UI.inr(op))}</strong> + In: <strong style="color:var(--emerald)">${UI.mask(UI.inr(inc + trIn))}</strong> &minus; Out: <strong style="color:var(--rose)">${UI.mask(UI.inr(exp + trOut))}</strong> = <strong class="tnum">${UI.mask(UI.inr(op + inc + trIn - exp - trOut))}</strong>`;
+        bd.style.display = 'block';
+      } else {
+        bd.style.display = 'none';
+      }
+    }
     this.open('m-rec');
   }
 };
@@ -4152,21 +4317,31 @@ const Actions = {
       to: (Modals.txnType === 'Savings' || Modals.txnType === 'Transfer') ? el('mt-to').value : '',
       amount: amt, note: el('mt-note').value.trim(),
       reimbursable: !!(el('mt-reimb') && el('mt-reimb').checked && Modals.txnType === 'Expense'),
+      fromReserve: !!(el('mt-from-res') && el('mt-from-res').checked && Modals.txnType === 'Expense'),
+      isBridge: !!(el('mt-bridge') && el('mt-bridge').checked && Modals.txnType === 'Transfer'),
       loanId: loan ? loan.id : (Ledger.isLoansCat(cat) && sub && sub.toLowerCase() === (prevRec.subCategory || '').toLowerCase() ? (prevRec.loanId || '') : ''),
       rdId: rd ? rd.id : (Modals.txnType === 'Savings' && sub && sub.toLowerCase() === (prevRec.subCategory || '').toLowerCase() ? (prevRec.rdId || '') : ''),
       gmailMsgId: prevRec.gmailMsgId || ''
     };
     if (!rec.date) { UI.toast('Please pick a valid date', 'err'); return false; }
     if (rec.to && rec.to === rec.via) { UI.toast('Source and destination cannot be the same', 'err'); return false; }
-    // Remember last-used account per category for faster future entry
+    // Remember last-used account per category AND per subcategory (e.g. Car Fuel -> CC1, Bike Fuel -> Salary!)
     if (rec.type === 'Expense' && rec.category && rec.via) {
       Store.data.settings.catViaMap = Store.data.settings.catViaMap || {};
       Store.data.settings.catViaMap[rec.category] = rec.via;
+      if (rec.subCategory) {
+        Store.data.settings.subCatViaMap = Store.data.settings.subCatViaMap || {};
+        Store.data.settings.subCatViaMap[`${rec.category}|${rec.subCategory.toLowerCase()}`] = rec.via;
+      }
     }
     const isSplit = !Modals.editTxnId && Modals.txnType === 'Expense' && el('mt-split-chk').checked;
     if (isSplit) {
       const splitRows = [...document.querySelectorAll('#mt-split-rows .split-row-n')]
-        .map(row => ({ cat: row.querySelector('.sp-cat').value, amt: parseFloat(row.querySelector('.sp-amt').value) || 0 }))
+        .map(row => ({
+          cat: row.querySelector('.sp-cat').value,
+          sub: (row.querySelector('.sp-sub') ? row.querySelector('.sp-sub').value.trim() : ''),
+          amt: parseFloat(row.querySelector('.sp-amt').value) || 0
+        }))
         .filter(s => s.amt > 0);
       if (!splitRows.length) { UI.toast('Enter at least one split amount', 'err'); return false; }
       const sumSplits = splitRows.reduce((s, x) => s + x.amt, 0);
@@ -4176,7 +4351,13 @@ const Actions = {
       const sgId = 'SG_' + baseTs;
       rec.amount = primaryAmt;
       rec.splitGroupId = sgId;
-      const recs = [rec, ...splitRows.map((s, idx) => ({ ...rec, id: 'T_' + (baseTs + idx + 1), category: s.cat, subCategory: '', amount: s.amt, reimbursable: false, splitGroupId: sgId, note: (rec.note ? rec.note + ' ' : '') + '(Split)' }))];
+      splitRows.forEach(s => {
+        if (s.cat && s.sub) {
+          if (!Store.data.customSubs[s.cat]) Store.data.customSubs[s.cat] = [];
+          if (!Store.data.customSubs[s.cat].includes(s.sub)) Store.data.customSubs[s.cat].push(s.sub);
+        }
+      });
+      const recs = [rec, ...splitRows.map((s, idx) => ({ ...rec, id: 'T_' + (baseTs + idx + 1), category: s.cat, subCategory: s.sub || '', amount: s.amt, reimbursable: false, fromReserve: false, splitGroupId: sgId, note: (rec.note ? rec.note + ' ' : '') + '(Split)' }))];
       Store.data.transactions.push(...recs);
     } else if (Modals.editTxnId) {
       const i = Store.data.transactions.findIndex(x => x.id === Modals.editTxnId); if (i >= 0) Store.data.transactions[i] = rec;
@@ -4190,6 +4371,10 @@ const Actions = {
       if (el('mt-nl')) el('mt-nl').value = '';
       if (el('mt-amt-math')) el('mt-amt-math').textContent = '';
       if (el('mt-reimb')) el('mt-reimb').checked = false;
+      if (el('mt-from-res')) el('mt-from-res').checked = false;
+      if (el('mt-bridge')) el('mt-bridge').checked = false;
+      if (el('mt-sub-sel')) el('mt-sub-sel').value = '';
+      if (el('mt-sub')) el('mt-sub').style.display = 'none';
       el('mt-split-chk').checked = false; el('mt-split-box').classList.remove('open'); el('mt-split-rows').innerHTML = '';
       App.render(); UI.toast('Saved — ready for next entry');
       setTimeout(() => el('mt-amt').focus(), 40);
@@ -4300,16 +4485,18 @@ const Actions = {
       const isRD = r.type === 'Savings' && r.catVal.startsWith('rd:');
       const rd = isRD ? Store.data.rds.find(x => x.id === r.catVal.slice(3)) : null;
       const subName = r.label || (rd ? rd.name : (r.type === 'Savings' ? r.catVal.replace(/^sav:/, '') : ''));
+      const isResFlag = !!(rd && rd.isReserve) || /reserve|maintenance/i.test(subName);
       return {
         id: 'T_AL_' + ts + '_' + i,
         date: parent.date, ts: ts + i + 1, time: parent.time || '',
         type: r.type,
-        category: r.type === 'Savings' ? 'Savings' : r.catVal,
+        category: r.type === 'Savings' ? (isResFlag ? 'Reserve' : (/^(apy|ssy|ppf|nps|sip|mf)/i.test(subName) ? 'Investments' : 'Savings')) : r.catVal,
         subCategory: subName,
         via: toAcc,
-        to: rd ? (rd.to || '') : '',
+        to: (rd && rd.to && rd.to !== toAcc) ? rd.to : '',
         amount: Math.round(r.amount * 100) / 100,
         note: `${subName || r.catVal} (from ${parent.via} transfer)`,
+        isReserve: isResFlag,
         loanId: '',
         rdId: rd ? rd.id : '',
         allocParentId: parent.id,
@@ -4329,7 +4516,9 @@ const Actions = {
     if (ctx.src === 'review') Modals.renderReviewInbox();
     App.render();
     const rem = Math.max(0, Math.round((ctx.amount - used) * 100) / 100);
-    UI.toast(`Split into ${children.length} item(s)${rem > 0 ? ' · ' + UI.mask(UI.inr(rem)) + ' stays in ' + toAcc : ''}`);
+    const cyc = Ledger.cycle(Store.year, Store.month);
+    const outsideCyc = parent.date && (parent.date < cyc.start || parent.date > cyc.end);
+    UI.toast(`Split into ${children.length} item(s)${rem > 0 ? ' · ' + UI.mask(UI.inr(rem)) + ' stays in ' + toAcc : ''}${outsideCyc ? ' · Logged on ' + DateUtil.pretty(parent.date) : ''}`);
   },
   async clearCycle() {
     const list = Ledger.cycleTxns(Store.year, Store.month);
@@ -4611,10 +4800,15 @@ const Actions = {
   applyReconcile() {
     const { id, kind, curBal } = Modals.recCtx, act = parseFloat(el('mr-val').value); if (isNaN(act)) return;
     const diff = Math.round((act - curBal) * 100) / 100; if (!diff) { Modals.close('m-rec'); return; }
-    const { start, end } = Ledger.cycle(Store.year, Store.month), td = DateUtil.today();
-    const dt = (td >= start && td <= end) ? td : end;
-    if (kind === 'bank') Store.data.transactions.push({ id:'T_R_'+Date.now(), date:dt, type:diff>0?'Income':'Expense', category:diff>0?'Income':'Reconciliation', subCategory:'Reconciliation', via:id, to:'', amount:Math.abs(diff), note:'Balance Reconciliation' });
-    else Store.data.transactions.push({ id:'T_R_'+Date.now(), date:dt, type:diff>0?'Expense':'Transfer', category:diff>0?'Reconciliation':'Transfer', subCategory:'Reconciliation', via:diff>0?id:'', to:diff>0?'':id, amount:Math.abs(diff), note:'CC Reconciliation' });
+    if (kind === 'bank') {
+      // Adjust bank opening balance directly so reconciling after Gmail sync never inflates Income/Expense!
+      const acc = Store.data.accounts.find(a => a.id === id);
+      if (acc) acc.opening = Math.round(((Number(acc.opening) || 0) + diff) * 100) / 100;
+    } else {
+      // Adjust credit card openingDue directly so reconciling never creates fake Expense/Reconciliation rows!
+      const cc = Store.data.creditCards.find(c => c.name === id);
+      if (cc) cc.openingDue = Math.round(((Number(cc.openingDue) || 0) + diff) * 100) / 100;
+    }
     Store.save(); Modals.close('m-rec'); Modals.close('m-stmt'); App.render(); UI.toast(`Reconciled ${id} by ${UI.mask(UI.inr(diff))}`);
   },
   toggleCF(cat, on) {
@@ -4632,6 +4826,7 @@ const Actions = {
     const rows = [...document.querySelectorAll('#mb-subs-list .sub-edit-row')].map(row => ({
       name: row.querySelector('.mb-sub-name').value.trim(),
       amount: parseFloat(row.querySelector('.mb-sub-amt').value) || 0,
+      isFixed: !!(row.querySelector('.mb-sub-fix') && row.querySelector('.mb-sub-fix').checked),
       refType: row.dataset.refType || '',
       refId: row.dataset.refId || ''
     })).filter(s => s.name);
@@ -4707,7 +4902,8 @@ const Actions = {
               }
             }
           } else {
-            Store.data.events.push({ id:'EV_'+Date.now()+'_'+Math.random().toString(36).slice(2,6), name:s.name, kind:defKind, month:Store.month, amount:Math.max(0, Math.round(s.amount * 12)) });
+            const evUid = (window.crypto && crypto.randomUUID) ? ('EV_' + crypto.randomUUID().slice(0, 8)) : ('EV_' + Date.now() + '_' + s.name.length);
+            Store.data.events.push({ id:evUid, name:s.name, kind:defKind, month:Store.month, amount:Math.max(0, Math.round(s.amount * 12)) });
           }
         });
       }
@@ -4742,7 +4938,7 @@ const Actions = {
     if (dupIdx >= 0) { UI.toast(`Budget category "${catName}" already exists`, 'err'); return; }
     const sysDup = Ledger.effectiveBudgets(Store.year, Store.month).find(x => x.system && x.category.toLowerCase() === catName.toLowerCase());
     if (sysDup) { UI.toast(`"${catName}" is already used by an active budget category`, 'err'); return; }
-    const subs = rows.map(s => ({ name: s.name, amount: s.amount }));
+    const subs = rows.map(s => ({ name: s.name, amount: s.amount, isFixed: !!s.isFixed }));
     const r = {
       category: catName, cls: el('mb-cls').value,
       rollover: el('mb-roll') ? el('mb-roll').value : '',
@@ -4901,6 +5097,12 @@ const Actions = {
           Store.data.budgets.forEach(b => { if (b.presetVia === oldId) b.presetVia = name; });
           Store.data.loans.forEach(l => { if (l.via === oldId) l.via = name; });
           Store.data.rds.forEach(r => { if (r.via === oldId) r.via = name; if (r.to === oldId) r.to = name; });
+          if (Store.data.settings.catViaMap) Object.keys(Store.data.settings.catViaMap).forEach(k => { if (Store.data.settings.catViaMap[k] === oldId) Store.data.settings.catViaMap[k] = name; });
+          if (Store.data.settings.transferTemplates && Store.data.settings.transferTemplates[oldId]) {
+            Store.data.settings.transferTemplates[name] = Store.data.settings.transferTemplates[oldId];
+            delete Store.data.settings.transferTemplates[oldId];
+          }
+          (Store.data.pendingGmail || []).forEach(p => { if (p.via === oldId) p.via = name; if (p.to === oldId) p.to = name; });
         }
       }
     } else {
@@ -4938,6 +5140,9 @@ const Actions = {
           // Migrate all references so renaming a card preserves its due and history
           Store.data.transactions.forEach(t => { if (t.via === oldName) t.via = name; if (t.to === oldName) t.to = name; });
           Store.data.budgets.forEach(b => { if (b.presetVia === oldName) b.presetVia = name; });
+          Store.data.loans.forEach(l => { if (l.via === oldName) l.via = name; });
+          if (Store.data.settings.catViaMap) Object.keys(Store.data.settings.catViaMap).forEach(k => { if (Store.data.settings.catViaMap[k] === oldName) Store.data.settings.catViaMap[k] = name; });
+          (Store.data.pendingGmail || []).forEach(p => { if (p.via === oldName) p.via = name; if (p.to === oldName) p.to = name; });
         }
       }
     } else {
@@ -4953,7 +5158,8 @@ const Actions = {
     Store.save(); App.render();
   },
   saveLoan() {
-    const r = { id:Modals.editLoanId||'L_'+Date.now(), name:el('ml-name').value.trim(), principal:parseFloat(el('ml-prin').value)||0, emi:parseFloat(el('ml-emi').value)||0, tenure:parseInt(el('ml-ten').value)||12, basePaid:parseInt(el('ml-paid').value)||0, dueDay:parseInt(el('ml-day').value)||10, via:el('ml-via').value };
+    const startMonth = el('ml-start') ? el('ml-start').value : '';
+    const r = { id:Modals.editLoanId||'L_'+Date.now(), name:el('ml-name').value.trim(), principal:parseFloat(el('ml-prin').value)||0, emi:parseFloat(el('ml-emi').value)||0, tenure:parseInt(el('ml-ten').value)||12, basePaid:parseInt(el('ml-paid').value)||0, dueDay:parseInt(el('ml-day').value)||10, startMonth, via:el('ml-via').value };
     if (!r.name || !r.emi) return;
     if (Modals.editLoanId) { const i = Store.data.loans.findIndex(x => x.id === Modals.editLoanId); if (i >= 0) Store.data.loans[i] = r; }
     else Store.data.loans.push(r);
@@ -5002,11 +5208,13 @@ const Actions = {
     }
 
     const loanId = 'L_EMI_' + Date.now();
-    Store.data.loans.push({ id:loanId, name, principal, emi, tenure, basePaid:0, dueDay, via });
+    const startMonth = el('te-start') ? el('te-start').value : '';
+    Store.data.loans.push({ id:loanId, name, principal, emi, tenure, basePaid:0, dueDay, startMonth, via });
     const ts = Date.now();
     const dt = ctx.date || DateUtil.today();
     if (fee > 0) {
-      Store.data.transactions.push({ id:'T_EF_'+ts, date:dt, type:'Expense', category:'Bills', subCategory:'EMI Fee / GST', via, to:'', amount:fee, note:`Processing Fee / GST: ${name}` });
+      const feeCat = Store.data.budgets.some(b => b.category === 'Bills') ? 'Bills' : (Store.data.budgets[0] ? Store.data.budgets[0].category : 'Bills');
+      Store.data.transactions.push({ id:'T_EF_'+ts, date:dt, type:'Expense', category:feeCat, subCategory:'EMI Fee / GST', via, to:'', amount:fee, note:`Processing Fee / GST: ${name}` });
     }
     if (logFirst) {
       Store.data.transactions.push({ id:'T_L_'+(ts+1), date:dt, type:'Expense', category:Ledger.loansCatName(), subCategory:name, via, to:'', amount:emi, note:`EMI 1/${tenure}: ${name}`, loanId });
@@ -5024,7 +5232,17 @@ const Actions = {
     UI.toast(`Converted to ${tenure}m EMI (${UI.mask(UI.inr(emi))}/mo)`);
   },
   saveRD() {
-    const r = { id:Modals.editRdId||'RD_'+Date.now(), name:el('rd-name').value.trim(), amount:parseFloat(el('rd-amt').value)||0, tenure:parseInt(el('rd-ten').value)||12, basePaid:parseInt(el('rd-paid').value)||0, via:el('rd-via').value, to:el('rd-to').value };
+    const via = el('rd-via').value, to = el('rd-to').value;
+    if (to && to === via) { UI.toast('RD source and destination accounts cannot be the same', 'err'); return; }
+    const r = {
+      id: Modals.editRdId || 'RD_' + Date.now(),
+      name: el('rd-name').value.trim(),
+      amount: parseFloat(el('rd-amt').value) || 0,
+      tenure: parseInt(el('rd-ten').value) || 12,
+      basePaid: parseInt(el('rd-paid').value) || 0,
+      via, to,
+      isReserve: !!(el('rd-reserve') && el('rd-reserve').checked)
+    };
     if (!r.name || !r.amount) return;
     if (Modals.editRdId) { const i = Store.data.rds.findIndex(x => x.id === Modals.editRdId); if (i >= 0) Store.data.rds[i] = r; }
     else Store.data.rds.push(r);
@@ -5109,11 +5327,13 @@ const Actions = {
   importBackup(e) {
     const input = e.target;
     const f = input.files && input.files[0]; if (!f) return;
+    if (f.size > 10 * 1024 * 1024) { UI.toast('Backup file too large (max 10 MB)', 'err'); input.value = ''; return; }
     const r = new FileReader();
     r.onload = () => {
       try {
-        const parsed = JSON.parse(r.result);
-        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.transactions) || !Array.isArray(parsed.accounts)) {
+        // Strip prototype-pollution keys during JSON parsing
+        const parsed = JSON.parse(r.result, (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : v);
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.transactions) || !Array.isArray(parsed.accounts) || (parsed.budgets !== undefined && !Array.isArray(parsed.budgets)) || (parsed.settings !== undefined && (typeof parsed.settings !== 'object' || parsed.settings === null || Array.isArray(parsed.settings)))) {
           UI.toast('Invalid PaisaPal backup structure', 'err');
           return;
         }
@@ -5231,7 +5451,8 @@ const Actions = {
       fresh.ignoredGmailIds = prev.ignoredGmailIds || [];
     }
     if (isFull) {
-      ['paisapal_v29_os','paisapal_v28_os','paisapal_v27_os','paisapal_v26_os','paisapal_v25_os','paisapal_v24_os','paisapal_v23_os','paisapal_v22_os','paisapal_v21_os','paisapal_v20_os','paisapal_v19_os','paisapal_v18_os','paisapal_v17_os','paisapal_v16_os','paisapal_v15_os','paisapal_v14_os','paisapal_v13_os','paisapal_v12_os','paisapal_v11_os','paisapal_v10_os','paisapal_v9_os','paisapal_v8_os','paisapal_v7_os','paisapal_v6_os','paisapal_v5_os'].forEach(k => localStorage.removeItem(k));
+      localStorage.removeItem(Store.KEY);
+      localStorage.removeItem('paisapal_v29_os');
     }
     Store.data = fresh;
     const freshJson = JSON.stringify(Store.data);
@@ -5335,13 +5556,11 @@ const PinLock = {
   },
   async localHash(salt, pin) {
     const txt = salt + ':' + pin;
-    if (window.crypto && crypto.subtle) {
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
-      return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    if (!window.crypto || !crypto.subtle) {
+      throw new Error('Secure Web Crypto API is required for local PIN lock.');
     }
-    let h = 2166136261;
-    for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return (h >>> 0).toString(16);
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
   },
   renderDots(shake = false) {
     const d = el('pin-dots'); if (!d) return;
@@ -5396,6 +5615,7 @@ const PinLock = {
     Store.flush();
     Modals.closeAll();
     if (IS_GAS) {
+      if (typeof CloudAPI !== 'undefined' && CloudAPI.lockSession) CloudAPI.lockSession();
       localStorage.removeItem(Store.KEY);
       Store.data = Store.blankState();
     }
@@ -5453,16 +5673,28 @@ const PinLock = {
         .verifyAppPin(pin);
     } else {
       const prefs = Store.loadPrefs();
-      const got = await this.localHash(prefs.localPinSalt || '', pin);
+      if (prefs.localPinLockUntil && prefs.localPinLockUntil > Date.now()) {
+        const w = Math.max(1, Math.ceil((prefs.localPinLockUntil - Date.now()) / 1000));
+        this.buf = ''; this.renderDots(true); this.startCooldown(w); return;
+      }
+      let got = '';
+      try { got = await this.localHash(prefs.localPinSalt || '', pin); } catch (e) { this.setPadDisabled(false); this.setErr(e.message); return; }
       if (got === prefs.localPinHash) {
+        Store.savePrefs({ localPinFails: 0, localPinLockUntil: 0 });
         this.hideLock();
         const cb = this._onUnlock; this._onUnlock = null;
         if (cb) cb(); else App.render();
       } else {
-        this.buf = '';
-        this.renderDots(true);
-        this.setPadDisabled(false);
-        this.setErr('Incorrect PIN');
+        const fails = (Number(prefs.localPinFails) || 0) + 1;
+        this.buf = ''; this.renderDots(true);
+        if (fails >= 5) {
+          Store.savePrefs({ localPinFails: 0, localPinLockUntil: Date.now() + 30000 });
+          this.startCooldown(30);
+        } else {
+          Store.savePrefs({ localPinFails: fails });
+          this.setPadDisabled(false);
+          this.setErr(`Incorrect PIN (${5 - fails} left)`);
+        }
       }
     }
   },
@@ -5539,17 +5771,29 @@ const PinLock = {
         const got = await this.localHash(prefs.localPinSalt || '', cur);
         if (got !== prefs.localPinHash) { UI.toast('Incorrect current PIN', 'err'); return; }
       }
-      const salt = 'L_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      if (!window.crypto || !crypto.getRandomValues || !crypto.subtle) {
+        UI.toast('Secure crypto is unavailable in this browser', 'err'); return;
+      }
+      const rb = new Uint8Array(16); crypto.getRandomValues(rb);
+      const salt = 'L_' + [...rb].map(b => b.toString(16).padStart(2, '0')).join('');
       const hash = await this.localHash(salt, np);
-      Store.savePrefs({ localPinHash: hash, localPinSalt: salt, localPinLen: len });
+      Store.savePrefs({ localPinHash: hash, localPinSalt: salt, localPinLen: len, localPinFails: 0, localPinLockUntil: 0 });
       this.setMeta(true, len);
       Modals.close('m-pin');
       UI.toast(`App Lock enabled (${len}-digit local PIN)`);
     }
   },
   async forgot() {
-    if (!(await UI.confirm('Reset App Lock PIN?', 'Since you are signed in to your Google account, this removes the PIN lock and opens your workspace.'))) return;
+    if (!(await UI.confirm('Reset App Lock PIN?', 'To protect against unauthorized resets on a shared device, please re-confirm your Google account to remove the PIN.'))) return;
     if (IS_GAS) {
+      if (typeof WebAuth !== 'undefined' && WebAuth.isCloud()) {
+        try {
+          await CloudAPI.signIn('select_account', Store.userEmail || '');
+        } catch (err) {
+          UI.toast((err && err.message) || 'Google verification cancelled', 'err');
+          return;
+        }
+      }
       google.script.run
         .withSuccessHandler(res => {
           Store.applyServerMeta(res);
@@ -5581,8 +5825,8 @@ const App = {
   init() {
     const cy = new Date().getFullYear();
     el('yearSel').innerHTML = '';
-    for (let y = cy - 3; y <= cy + 1; y++) el('yearSel').innerHTML += `<option value="${y}"${y===Store.year?' selected':''}>${y}</option>`;
-    el('monthSel').innerHTML = MS.map((m, i) => `<option value="${i}"${i===Store.month?' selected':''}>${m}</option>`).join('');
+    for (let y = cy - 3; y <= cy + 1; y++) el('yearSel').innerHTML += `<option value="${y}"${y===Store.year?' selected':''}>'${String(y).slice(-2)}</option>`;
+    el('monthSel').innerHTML = MSH.map((m, i) => `<option value="${i}"${i===Store.month?' selected':''}>${m}</option>`).join('');
     el('ev-mo').innerHTML = MS.map((m, i) => `<option value="${i}">${m}</option>`).join('');
     el('envDot').className = 'env-dot' + (IS_GAS ? '' : ' local');
 
@@ -5606,7 +5850,40 @@ const App = {
       UI.setSidebarExpanded(false);
     });
     window.addEventListener('resize', () => UI.closeMenus());
-    if (el('mainScroll')) el('mainScroll').addEventListener('scroll', () => UI.closeMenus(), { passive: true });
+    const msEl = el('mainScroll');
+    if (msEl) {
+      msEl.addEventListener('scroll', () => UI.closeMenus(), { passive: true });
+      // Native mobile pull-to-refresh gesture for PWA shortcut
+      let ptrY0 = 0, ptrPull = 0, ptrActive = false;
+      const ptrInd = el('ptr-ind'), ptrTxt = el('ptr-txt');
+      msEl.addEventListener('touchstart', e => {
+        if (msEl.scrollTop <= 0 && e.touches && e.touches.length === 1) {
+          ptrY0 = e.touches[0].clientY; ptrPull = 0; ptrActive = true;
+        } else ptrActive = false;
+      }, { passive: true });
+      msEl.addEventListener('touchmove', e => {
+        if (!ptrActive || !ptrInd || msEl.scrollTop > 0) return;
+        const dy = e.touches[0].clientY - ptrY0;
+        if (dy > 14) {
+          ptrPull = Math.min(dy, 110);
+          ptrInd.classList.add('show');
+          if (ptrTxt) ptrTxt.textContent = ptrPull > 64 ? 'Release to refresh' : 'Pull to refresh';
+        }
+      }, { passive: true });
+      msEl.addEventListener('touchend', () => {
+        if (!ptrActive || !ptrInd) { ptrActive = false; return; }
+        ptrActive = false;
+        if (ptrPull > 64) {
+          ptrInd.classList.add('busy');
+          if (ptrTxt) ptrTxt.textContent = 'Syncing...';
+          App.refreshAll();
+          setTimeout(() => { ptrInd.classList.remove('show', 'busy'); }, 900);
+        } else {
+          ptrInd.classList.remove('show', 'busy');
+        }
+        ptrPull = 0;
+      }, { passive: true });
+    }
     document.addEventListener('keydown', e => {
       if (typeof PinLock !== 'undefined' && PinLock.locked) {
         if (/^\d$/.test(e.key)) { e.preventDefault(); PinLock.press(e.key); }
@@ -5638,7 +5915,7 @@ const App = {
     else if (m > 11) { m = 0; y++; }
     const ySel = el('yearSel');
     if (![...ySel.options].some(o => Number(o.value) === y)) {
-      const opt = document.createElement('option'); opt.value = y; opt.textContent = y;
+      const opt = document.createElement('option'); opt.value = y; opt.textContent = `'${String(y).slice(-2)}`;
       if (y < Number(ySel.options[0].value)) ySel.insertBefore(opt, ySel.firstChild);
       else ySel.appendChild(opt);
     }
@@ -5650,7 +5927,7 @@ const App = {
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '42',
+  APP_BUILD_VER: '45',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })
@@ -5671,24 +5948,35 @@ const App = {
     const btn = el('tbRefresh');
     if (btn) btn.classList.add('spinning');
     this.checkForUpdate();
-    const done = msg => {
+    let settled = false;
+    const safetyTimer = setTimeout(() => {
+      if (!settled) { settled = true; if (btn) btn.classList.remove('spinning'); UI.toast('Sync timed out — check connection', 'err'); }
+    }, 12000);
+    const done = (msg, kind = 'ok') => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(safetyTimer);
       if (btn) btn.classList.remove('spinning');
       UI.applyAppearance();
       UI.syncPrivacyIcon();
       App.render();
-      if (msg) UI.toast(msg);
+      if (msg) UI.toast(msg, kind);
     };
     if (IS_GAS) {
       Store.flush();
-      Store.load(() => {
-        done('Refreshed from Google Drive');
+      Store.load(ok => {
+        if (ok === false) {
+          done('Refresh failed — keeping current data', 'err');
+          return;
+        }
+        done('Refreshed from Google Drive', 'ok');
         if (typeof WebAuth !== 'undefined' && WebAuth.isCloud()) {
           WebAuth._lastAutoSyncAt = 0;
           WebAuth.maybeAutoSyncGmail();
         }
       });
     } else {
-      setTimeout(() => done('Refreshed'), 220);
+      setTimeout(() => done('Refreshed', 'ok'), 220);
     }
   }
 };
