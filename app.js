@@ -526,7 +526,18 @@ const Ledger = {
     return `${MSH[(mm - 1) || 0]} ${yy}`;
   },
   loanStats(loan) {
-    const linked = Store.data.transactions.filter(t => t.type === 'Expense' && (t.loanId === loan.id || (this.isLoansCat(t.category) && (t.subCategory || '').toLowerCase() === (loan.name || '').toLowerCase())));
+    const norm = s => String(s || '').trim().toLowerCase();
+    const lName = norm(loan.name);
+    const emiAmt = Number(loan.emi) || 0;
+    const tol = Math.max(5, emiAmt * 0.15);
+    const linked = Store.data.transactions.filter(t => {
+      if (t.loanId && t.loanId === loan.id && (t.type === 'Expense' || t.type === 'Transfer')) return true;
+      const subN = norm(t.subCategory);
+      if (!lName || subN !== lName) return false;
+      if (t.type === 'Expense' && this.isLoansCat(t.category)) return true;
+      if ((t.type === 'Expense' || t.type === 'Transfer') && emiAmt > 0 && Math.abs((Number(t.amount) || 0) - emiAmt) <= tol) return true;
+      return false;
+    });
     const distinctMonths = new Set(linked.map(t => (t.date || '').slice(0, 7)).filter(Boolean)).size;
     const paidMonths = Math.min(loan.tenure, (Number(loan.basePaid) || 0) + distinctMonths);
     const remMonths = Math.max(0, loan.tenure - paidMonths);
@@ -534,7 +545,18 @@ const Ledger = {
     return { paidMonths, remMonths, remPayable: remMonths * loan.emi, paidThisCycle: linked.some(t => t.date >= start && t.date <= end) };
   },
   rdStats(rd) {
-    const linked = Store.data.transactions.filter(t => t.type === 'Savings' && (t.rdId === rd.id || (t.subCategory || '').toLowerCase() === (rd.name || '').toLowerCase()));
+    const norm = s => String(s || '').trim().toLowerCase();
+    const rName = norm(rd.name);
+    const rAmt = Number(rd.amount) || 0;
+    const tol = Math.max(5, rAmt * 0.15);
+    const linked = Store.data.transactions.filter(t => {
+      if (t.rdId && t.rdId === rd.id && (t.type === 'Savings' || t.type === 'Transfer')) return true;
+      const subN = norm(t.subCategory);
+      if (!rName || subN !== rName) return false;
+      if (t.type === 'Savings') return true;
+      if (t.type === 'Transfer' && rAmt > 0 && Math.abs((Number(t.amount) || 0) - rAmt) <= tol) return true;
+      return false;
+    });
     const distinctMonths = new Set(linked.map(t => (t.date || '').slice(0, 7)).filter(Boolean)).size;
     const paidMonths = Math.min(rd.tenure, (Number(rd.basePaid) || 0) + distinctMonths);
     const remMonths = Math.max(0, rd.tenure - paidMonths);
@@ -586,9 +608,14 @@ const Ledger = {
    * Matches a logged transaction against a fixed preset budget using ±15% tolerance.
    */
   isPresetPaid(tx, b) {
+    const norm = s => String(s || '').trim().toLowerCase();
     const target = Number(b.amount) || 0;
     const tol = Math.max(1, target * 0.15);
-    return tx.some(t => t.type === 'Expense' && t.category === b.category && (!b.presetSub || t.subCategory === b.presetSub) && Math.abs((Number(t.amount) || 0) - target) <= tol);
+    const bc = norm(b.category), ps = norm(b.presetSub);
+    const matches = tx.filter(t => t.type === 'Expense' && norm(t.category) === bc && (!ps || norm(t.subCategory) === ps));
+    if (matches.some(t => Math.abs((Number(t.amount) || 0) - target) <= tol)) return true;
+    const sum = matches.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    return target > 0 && sum >= target * 0.85;
   },
   /**
    * Returns unpaid committed obligations (Fixed Presets + Active EMIs + Active RDs)
@@ -798,12 +825,22 @@ const Analytics = {
     const clsMap = {}; bList.forEach(b => clsMap[b.category] = b.cls);
 
     let needs = 0, wants = 0, microCnt = 0, microAmt = 0, wknd = 0;
-    const catTot = {}, subCatTot = {};
+    const catTot = {}, subCatTot = {}, catTotNorm = {}, subCatTotNorm = {};
+    const loanCatCanon = Ledger.loansCatName();
     exps.forEach(t => {
-      const isWant = (clsMap[t.category] === 'Want') || ['Dining','Coffee/Tea','Snacks','Impulse'].includes(t.subCategory);
+      const catRaw = String(t.category || '').trim();
+      const catKey = (catRaw === 'Loans & EMIs' && loanCatCanon !== 'Loans & EMIs') ? loanCatCanon : catRaw;
+      const catN = catKey.toLowerCase();
+      const subN = String(t.subCategory || '').trim().toLowerCase();
+      const isWant = (clsMap[catKey] === 'Want') || ['Dining','Coffee/Tea','Snacks','Impulse'].includes(t.subCategory);
       if (isWant) wants += t.amount; else needs += t.amount;
-      catTot[t.category] = (catTot[t.category] || 0) + t.amount;
-      if (t.subCategory) { const sk = `${t.category}|${t.subCategory.toLowerCase()}`; subCatTot[sk] = (subCatTot[sk] || 0) + t.amount; }
+      catTot[catKey] = (catTot[catKey] || 0) + t.amount;
+      catTotNorm[catN] = (catTotNorm[catN] || 0) + t.amount;
+      if (subN) {
+        const sk = `${catKey}|${subN}`, skN = `${catN}|${subN}`;
+        subCatTot[sk] = (subCatTot[sk] || 0) + t.amount;
+        subCatTotNorm[skN] = (subCatTotNorm[skN] || 0) + t.amount;
+      }
       if (t.amount <= 500) { microCnt++; microAmt += t.amount; }
       const d = DateUtil.dow(t.date); if (d === 0 || d === 6) wknd += t.amount;
     });
@@ -1293,7 +1330,7 @@ const Views = {
       };
       Store.data.creditCards.forEach(c => {
         const sp = Ledger.ccStatementSplit(c, end);
-        const amt = sp.billed > 0 ? sp.billed : Math.max(0, sp.total);
+        const amt = sp.billed;
         if (amt <= 0) return;
         const left = daysUntil(c.dueDay);
         bItems.push({ kind:'cc', sort:left, name:c.name, amt, dueTxt: left===0?'Today':left===1?'Tomorrow':`Due ${c.dueDay}th`, act:`Modals.openPayCC(${escJs(c.name)},${amt})`, lbl:'Pay' });
@@ -1708,36 +1745,55 @@ const Views = {
     const sortMode = Store.loadPrefs().bgtSort || 'default';
     if (el('bgt-sort')) el('bgt-sort').value = sortMode;
 
-    // Measure actual RD (wealth vs reserve) & non-RD Savings separately
+    // Measure actual RD (wealth vs reserve), non-RD Savings & custom Savings budgets separately
+    const normB = s => String(s || '').trim().toLowerCase();
     const rdRow = a.bList.find(b => b.sysKey === 'rds');
     const rdCatName = rdRow ? rdRow.category : 'Recurring Deposits';
     const resRdRow = a.bList.find(b => b.sysKey === 'res_rds');
     const resRdCatName = resRdRow ? resRdRow.category : 'Planned Reserve RDs';
     const otherSavRow = a.bList.find(b => b.sysKey === 'other_sav');
     const otherSavCatName = otherSavRow ? otherSavRow.category : 'Savings & Investments';
-    const rdSubSpent = {}, otherSavSubSpent = {};
+    const customSavSet = new Set(a.bList.filter(b => b.isSavings && !b.system).map(b => normB(b.category)));
+    const rdSubSpent = {}, otherSavSubSpent = {}, customSavCatTot = {}, customSavSubTot = {};
     let rdTotalSpent = 0, resRdTotalSpent = 0, otherSavTotalSpent = 0;
     a.tx.filter(t => t.type === 'Savings').forEach(t => {
       const amt = Number(t.amount) || 0;
-      const hitRD = Store.data.rds.find(r => (t.rdId && t.rdId === r.id) || (t.subCategory && t.subCategory.toLowerCase() === (r.name || '').toLowerCase()));
+      const tCatN = normB(t.category), tSubN = normB(t.subCategory);
+      if (customSavSet.has(tCatN)) {
+        customSavCatTot[tCatN] = (customSavCatTot[tCatN] || 0) + amt;
+        if (tSubN) customSavSubTot[`${tCatN}|${tSubN}`] = (customSavSubTot[`${tCatN}|${tSubN}`] || 0) + amt;
+      }
+      const hitRD = Store.data.rds.find(r => (t.rdId && t.rdId === r.id) || (tSubN && tSubN === normB(r.name)));
       if (hitRD) {
         if (hitRD.isReserve) {
-          const key = `${resRdCatName}|${hitRD.name.toLowerCase()}`;
+          const key = `${normB(resRdCatName)}|${normB(hitRD.name)}`;
           rdSubSpent[key] = (rdSubSpent[key] || 0) + amt;
           resRdTotalSpent += amt;
         } else {
-          const key = `${rdCatName}|${hitRD.name.toLowerCase()}`;
+          const key = `${normB(rdCatName)}|${normB(hitRD.name)}`;
           rdSubSpent[key] = (rdSubSpent[key] || 0) + amt;
           rdTotalSpent += amt;
         }
       } else {
         const lbl = (t.subCategory || 'Other Savings').trim();
-        const key = `${otherSavCatName}|${lbl.toLowerCase()}`;
+        const key = `${normB(otherSavCatName)}|${normB(lbl)}`;
         otherSavSubSpent[key] = (otherSavSubSpent[key] || 0) + amt;
         otherSavTotalSpent += amt;
       }
     });
-    const spentOf = b => b.sysKey === 'rds' ? rdTotalSpent : (b.sysKey === 'res_rds' ? resRdTotalSpent : (b.sysKey === 'other_sav' ? otherSavTotalSpent : (a.catTot[b.category] || 0)));
+    const catTotNorm = {};
+    Object.entries(a.catTot || {}).forEach(([c, v]) => { const k = normB(c); catTotNorm[k] = (catTotNorm[k] || 0) + (Number(v) || 0); });
+    const subCatTotNorm = {};
+    Object.entries(a.subCatTot || {}).forEach(([k, v]) => {
+      const sep = k.indexOf('|');
+      const nk = sep >= 0 ? `${normB(k.slice(0, sep))}|${normB(k.slice(sep + 1))}` : normB(k);
+      subCatTotNorm[nk] = (subCatTotNorm[nk] || 0) + (Number(v) || 0);
+    });
+    const spentOf = b => b.sysKey === 'rds' ? rdTotalSpent
+      : b.sysKey === 'res_rds' ? resRdTotalSpent
+      : b.sysKey === 'other_sav' ? otherSavTotalSpent
+      : (b.isSavings && !b.system) ? (customSavCatTot[normB(b.category)] || 0)
+      : (catTotNorm[normB(b.category)] || 0);
 
     const sumExpCats = a.bList.filter(b => !b.isSavings).reduce((s, b) => s + b.eff, 0);
     const sumCats = a.bList.reduce((s, b) => s + b.eff, 0);
@@ -1877,15 +1933,16 @@ const Views = {
 
     const pacePct = Math.min(100, Math.max(0, Math.round(a.elapsed / a.totalDays * 100)));
     const paceTitle = `Cycle pace: ${pacePct}% (Day ${a.elapsed}/${a.totalDays})`;
-    const bgtCats = new Set(a.bList.map(b => b.category));
-    const unbgtEntries = Object.entries(a.catTot).filter(([cat, amt]) => !bgtCats.has(cat) && amt > 0);
+    const bgtCatsNorm = new Set(a.bList.map(b => normB(b.category)));
+    const unbgtEntries = Object.entries(a.catTot).filter(([cat, amt]) => !bgtCatsNorm.has(normB(cat)) && amt > 0);
     const unbgtTotal = unbgtEntries.reduce((s, [, amt]) => s + amt, 0);
     const unbgtSub = unbgtEntries.map(([c]) => c).join(', ');
     const subSpentVal = (b, s) => {
-      const key = `${b.category}|${s.name.toLowerCase()}`;
+      const key = `${normB(b.category)}|${normB(s.name)}`;
       if (b.sysKey === 'rds' || b.sysKey === 'res_rds') return rdSubSpent[key] || 0;
       if (b.sysKey === 'other_sav') return otherSavSubSpent[key] || 0;
-      return a.subCatTot[key] || 0;
+      if (b.isSavings && !b.system) return customSavSubTot[key] || 0;
+      return subCatTotNorm[key] || 0;
     };
 
     el('bgt-tbody').innerHTML = sortedList.map(b => {
@@ -2218,7 +2275,7 @@ const Modals = {
       el('mt-via').innerHTML = optHtml(bIds);
       el('mt-to').innerHTML = '<option value="">Select Account / Card...</option>' + optHtml([...bIds, ...cIds]);
     } else {
-      const cats = [...new Set([...Ledger.effectiveBudgets(Store.year, Store.month).map(b => b.category), ...Object.keys(BASE_SUBS).filter(c => !['Income','Savings','Transfer'].includes(c))])];
+      const cats = [...new Set([...Ledger.effectiveBudgets(Store.year, Store.month).filter(b => !b.isSavings).map(b => b.category), ...Object.keys(BASE_SUBS).filter(c => !['Income','Savings','Transfer'].includes(c))])];
       el('mt-cat').innerHTML = '<option value="">Select...</option>' + optHtml(cats);
       el('mt-via-lbl').textContent = 'Paid From'; el('mt-to-wrap').style.display = 'none';
       el('mt-via').innerHTML = optHtml([...bIds, ...cIds]);
@@ -2248,7 +2305,43 @@ const Modals = {
     else if (cc[via] !== undefined) out.textContent = `Due: ${UI.mask(UI.inr(Math.max(0, cc[via])))}`;
     else out.textContent = '';
   },
-  onCatChange(applyDefaultVia = false) {
+  getSubsForCat(cat) {
+    if (!cat || cat === 'Income') return [];
+    const norm = s => String(s || '').trim().toLowerCase();
+    const nc = norm(cat);
+    if (cat === 'Transfer') return ['Account Transfer', 'CC Bill Settlement', 'Salary Bridge'];
+    const cust = Store.data.customSubs[cat] || [];
+    const pSubs = Store.data.budgets.filter(b => norm(b.category) === nc && b.presetSub).map(b => b.presetSub);
+    const bSubs = Store.data.budgets.filter(b => norm(b.category) === nc).flatMap(b => (b.subs || []).map(s => s.name));
+    const lSubs = Ledger.isLoansCat(cat) ? Store.data.loans.map(l => l.name) : [];
+    const savMeta = (Store.data.settings && Store.data.settings.sysBudgetMeta) || {};
+    const isSavCat = ['Savings','Investments','Reserve'].includes(cat)
+      || Store.data.budgets.some(b => norm(b.category) === nc && b.isSavings)
+      || ['rds','res_rds','other_sav'].some(k => savMeta[k] && norm(savMeta[k].category) === nc);
+    const rSubs = isSavCat
+      ? [...Store.data.rds.map(r => r.name), 'APY', 'SSY (Sukanya)', 'PPF', 'NPS', 'SIP / Mutual Fund', 'FD', 'Emergency Fund', 'Mobile Reserve', 'Bike Maintenance Reserve', 'Car Maintenance Reserve']
+      : [];
+    const txSubs = Store.data.transactions.filter(t => norm(t.category) === nc && t.subCategory).map(t => t.subCategory);
+    const seen = new Set(), out = [];
+    [...(BASE_SUBS[cat] || []), ...cust, ...pSubs, ...bSubs, ...lSubs, ...rSubs, ...txSubs].forEach(raw => {
+      const v = String(raw || '').trim();
+      if (!v) return;
+      const k = v.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); out.push(v); }
+    });
+    return out;
+  },
+  _buildSubSelOpts(cat, curVal = '', placeholder = 'Subcategory...') {
+    const all = this.getSubsForCat(cat);
+    const curTrim = String(curVal || '').trim();
+    const match = curTrim ? all.find(s => s.toLowerCase() === curTrim.toLowerCase()) : null;
+    const isOther = !!(curTrim && !match);
+    const html = `<option value="">${esc(placeholder)}</option>` +
+      all.map(s => `<option value="${esc(s)}"${match && s === match ? ' selected' : ''}>${esc(s)}</option>`).join('') +
+      `<option value="__OTHER__"${isOther ? ' selected' : ''}>Others (Add new...)</option>`;
+    return { html, isOther, match };
+  },
+  onCatChange(applyDefaultVia = false, keepSub = false) {
     if (!this.editTxnId && this.isPresetAutoFilled) {
       el('mt-amt').value = '';
       el('mt-sub').value = '';
@@ -2266,24 +2359,19 @@ const Modals = {
         this.updateViaBal();
       }
     }
-    const cust = Store.data.customSubs[cat] || [];
-    const pSubs = Store.data.budgets.filter(b => b.category === cat && b.presetSub).map(b => b.presetSub);
-    const bSubs = Store.data.budgets.filter(b => b.category === cat).flatMap(b => (b.subs || []).map(s => s.name));
-    const lSubs = Ledger.isLoansCat(cat) ? Store.data.loans.map(l => l.name) : [];
-    const rSubs = ['Savings','Investments','Reserve'].includes(cat) ? [...Store.data.rds.map(r => r.name), 'APY', 'SSY (Sukanya)', 'PPF', 'NPS', 'SIP / Mutual Fund', 'FD', 'Emergency Fund', 'Mobile Reserve', 'Bike Maintenance Reserve', 'Car Maintenance Reserve'] : [];
-    const txSubs = Store.data.transactions.filter(t => t.category === cat && t.subCategory).map(t => t.subCategory);
-    const all = [...new Set([...(BASE_SUBS[cat] || []), ...cust, ...pSubs, ...bSubs, ...lSubs, ...rSubs, ...txSubs])].filter(Boolean);
     const subSel = el('mt-sub-sel'), subInp = el('mt-sub');
     if (subSel) {
-      const curVal = subInp ? subInp.value.trim() : '';
-      subSel.innerHTML = `<option value="">Select subcategory...</option>` +
-        all.map(s => `<option value="${esc(s)}"${s === curVal ? ' selected' : ''}>${esc(s)}</option>`).join('') +
-        `<option value="__OTHER__">Others (Add new...)</option>`;
-      if (curVal && !all.includes(curVal)) {
+      const prevVal = subInp ? subInp.value.trim() : '';
+      const built = this._buildSubSelOpts(cat, prevVal, 'Select subcategory...');
+      subSel.innerHTML = built.html;
+      if (built.match) {
+        if (subInp) { subInp.value = built.match; subInp.style.display = 'none'; }
+      } else if (keepSub && built.isOther) {
         subSel.value = '__OTHER__';
         if (subInp) subInp.style.display = 'block';
-      } else if (subInp) {
-        subInp.style.display = 'none';
+      } else {
+        subSel.value = '';
+        if (subInp) { subInp.value = ''; subInp.style.display = 'none'; }
       }
     }
     if (el('mt-split-chk') && el('mt-split-chk').checked) this.updateSplitHint();
@@ -2335,8 +2423,10 @@ const Modals = {
   },
   applyFreq(cat, sub, via, amt) {
     this.setTxnType('Expense');
-    el('mt-cat').value = cat; this.onCatChange(false);
-    el('mt-sub').value = sub; el('mt-via').value = via; el('mt-amt').value = amt;
+    el('mt-cat').value = cat;
+    el('mt-sub').value = sub || '';
+    this.onCatChange(false, true);
+    el('mt-via').value = via; el('mt-amt').value = amt;
     this.isPresetAutoFilled = false; this.updateAmtMath(); this.updateViaBal();
   },
   populateTagList() {
@@ -2446,14 +2536,42 @@ const Modals = {
   },
   addSplitRow(cat = '', amt = '', sub = '') {
     const cats = [...new Set([...Ledger.effectiveBudgets(Store.year, Store.month).filter(b => !b.isSavings).map(b => b.category), ...Object.keys(BASE_SUBS).filter(c => !['Income','Savings','Transfer'].includes(c))])];
+    const defCat = cat || cats[0] || 'Shopping';
+    const subB = this._buildSubSelOpts(defCat, sub, 'Subcategory...');
     const row = document.createElement('div');
     row.className = 'split-row-n';
-    row.innerHTML = `<select class="sp-cat" onchange="Modals.updateSplitHint()">${cats.map(c => `<option value="${esc(c)}"${c===cat?' selected':''}>${esc(c)}</option>`).join('')}</select>
-      <input type="text" class="sp-sub" placeholder="Subcategory" value="${esc(sub)}">
+    row.innerHTML = `<select class="sp-cat" onchange="Modals.onSplitCatChange(this)">${cats.map(c => `<option value="${esc(c)}"${c===defCat?' selected':''}>${esc(c)}</option>`).join('')}</select>
+      <div class="sp-sub-wrap">
+        <select class="sp-sub-sel" onchange="Modals.onSplitSubChange(this)">${subB.html}</select>
+        <input type="text" class="sp-sub" placeholder="New subcategory..." value="${esc(subB.isOther ? sub : (subB.match || ''))}" style="display:${subB.isOther ? 'block' : 'none'}">
+      </div>
       <input type="number" class="sp-amt" step="0.01" min="0" placeholder="Split ₹" value="${esc(amt)}" oninput="Modals.updateSplitHint()" onkeydown="Modals.onRepeatKey(event,'split')">
       <button type="button" class="act-btn del" onclick="this.parentElement.remove();Modals.updateSplitHint()" aria-label="Remove split">&times;</button>`;
     el('mt-split-rows').appendChild(row);
     this.updateSplitHint();
+  },
+  onSplitCatChange(sel) {
+    const row = sel.closest('.split-row-n');
+    const subSel = row.querySelector('.sp-sub-sel');
+    const subInp = row.querySelector('.sp-sub');
+    const built = this._buildSubSelOpts(sel.value, '', 'Subcategory...');
+    subSel.innerHTML = built.html;
+    subSel.value = '';
+    subInp.value = '';
+    subInp.style.display = 'none';
+    this.updateSplitHint();
+  },
+  onSplitSubChange(sel) {
+    const row = sel.closest('.split-row-n');
+    const subInp = row.querySelector('.sp-sub');
+    if (sel.value === '__OTHER__') {
+      subInp.value = '';
+      subInp.style.display = 'block';
+      subInp.focus();
+    } else {
+      subInp.value = sel.value;
+      subInp.style.display = 'none';
+    }
   },
   onRepeatKey(e, kind) {
     if (e.key !== 'Enter' && !(e.key === 'Tab' && !e.shiftKey)) return;
@@ -2529,7 +2647,7 @@ const Modals = {
       if (t.category && ![...el('mt-cat').options].some(o => o.value === t.category)) {
         const opt = document.createElement('option'); opt.value = t.category; opt.textContent = t.category; el('mt-cat').appendChild(opt);
       }
-      el('mt-cat').value = t.category; el('mt-sub').value = t.subCategory || ''; this.onCatChange(false);
+      el('mt-cat').value = t.category; el('mt-sub').value = t.subCategory || ''; this.onCatChange(false, true);
       el('mt-via').value = t.via; this.guardTransfer(); el('mt-to').value = t.to || ''; el('mt-note').value = t.note || '';
       if (el('mt-reimb')) el('mt-reimb').checked = !!t.reimbursable;
       if (el('mt-from-res')) el('mt-from-res').checked = !!t.fromReserve;
@@ -2918,13 +3036,23 @@ const Modals = {
     row.className = 'mat-row';
     const defCat = catVal || (tp === 'Savings' ? 'sav:APY' : (this._allocExpCats()[0] || 'Home'));
     const defLbl = label || (tp === 'Savings' ? (defCat.startsWith('rd:') ? ((Store.data.rds.find(r => r.id === defCat.slice(3)) || {}).name || '') : defCat.replace(/^sav:/,'')) : '');
+    const subB = tp === 'Expense' ? this._buildSubSelOpts(defCat, defLbl, 'Subcategory...') : null;
+    const subCell = tp === 'Expense'
+      ? `<div class="mat-sub-wrap">
+          <select class="mat-sub-sel" onchange="Modals.onAllocSubChange(this)">${subB.html}</select>
+          <input type="text" class="mat-lbl" placeholder="New subcategory..." value="${esc(subB.isOther ? defLbl : (subB.match || ''))}" style="display:${subB.isOther ? 'block' : 'none'}">
+        </div>`
+      : `<div class="mat-sub-wrap">
+          <select class="mat-sub-sel" style="display:none" onchange="Modals.onAllocSubChange(this)"></select>
+          <input type="text" class="mat-lbl" placeholder="Label (e.g. APY / RD)" value="${esc(defLbl)}">
+        </div>`;
     row.innerHTML = `
       <select class="mat-type" onchange="Modals.onAllocRowType(this)">
         <option value="Savings"${tp==='Savings'?' selected':''}>Savings</option>
         <option value="Expense"${tp==='Expense'?' selected':''}>Expense</option>
       </select>
       <select class="mat-cat" onchange="Modals.onAllocRowCat(this)">${this._buildAllocCatOpts(tp, defCat)}</select>
-      <input type="text" class="mat-lbl" placeholder="Label (e.g. APY / Maintenance)" value="${esc(defLbl)}">
+      ${subCell}
       <input type="number" class="mat-amt" min="0" step="0.01" placeholder="₹" value="${esc(amount)}" oninput="Modals.updateAllocSum()" onkeydown="Modals.onRepeatKey(event,'alloc')">
       <button type="button" class="act-btn del" onclick="this.parentElement.remove();Modals.updateAllocSum()" aria-label="Remove">&times;</button>`;
     el('mat-rows').appendChild(row);
@@ -2941,9 +3069,13 @@ const Modals = {
     const row = sel.closest('.mat-row');
     const tp = row.querySelector('.mat-type').value;
     const val = sel.value;
+    const subSel = row.querySelector('.mat-sub-sel');
     const lblInp = row.querySelector('.mat-lbl');
     const amtInp = row.querySelector('.mat-amt');
     if (tp === 'Savings') {
+      if (subSel) { subSel.style.display = 'none'; subSel.innerHTML = ''; }
+      lblInp.style.display = 'block';
+      lblInp.placeholder = 'Label (e.g. APY / RD)';
       if (val.startsWith('rd:')) {
         const rd = Store.data.rds.find(r => r.id === val.slice(3));
         if (rd) {
@@ -2953,8 +3085,28 @@ const Modals = {
       } else {
         lblInp.value = val.replace(/^sav:/, '');
       }
+    } else if (subSel) {
+      const built = this._buildSubSelOpts(val, '', 'Subcategory...');
+      subSel.innerHTML = built.html;
+      subSel.value = '';
+      subSel.style.display = 'block';
+      lblInp.value = '';
+      lblInp.style.display = 'none';
+      lblInp.placeholder = 'New subcategory...';
     }
     this.updateAllocSum();
+  },
+  onAllocSubChange(sel) {
+    const row = sel.closest('.mat-row');
+    const lblInp = row.querySelector('.mat-lbl');
+    if (sel.value === '__OTHER__') {
+      lblInp.value = '';
+      lblInp.style.display = 'block';
+      lblInp.focus();
+    } else {
+      lblInp.value = sel.value;
+      lblInp.style.display = 'none';
+    }
   },
   updateAllocSum() {
     if (!this.allocCtx) return;
@@ -2985,6 +3137,14 @@ const Modals = {
       const savToOpts = `<option value="">External Scheme (APY / SSY / PPF / RD)</option>` + bankIds.filter(v => v !== it.via).map(v => `<option value="${esc(v)}"${v===it.to?' selected':''}>${esc(v)}</option>`).join('');
       const isCCDest = it.type === 'Transfer' && Store.data.creditCards.some(c => c.name === it.to);
       const canSplit = (it.type === 'Transfer' && !isCCDest) || it.type === 'Savings' || it.type === 'Expense';
+      const subPlaceholder = it.type === 'Transfer' ? 'Transfer type...' : it.type === 'Savings' ? 'Scheme / RD...' : 'Subcategory...';
+      const subB = (it.type === 'Income') ? null : this._buildSubSelOpts(it.category || it.type, it.subCategory || '', subPlaceholder);
+      const subCell = subB
+        ? `<div class="rv-sub-wrap">
+            <select class="rv-sub-sel" onchange="Modals.onReviewSubSel(this,${escJs(it.id)})">${subB.html}</select>
+            <input type="text" class="rv-sub" value="${esc(subB.isOther ? (it.subCategory||'') : (subB.match||''))}" placeholder="New subcategory..." style="display:${subB.isOther ? 'block' : 'none'}" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">
+          </div>`
+        : `<input type="text" class="rv-sub" value="${esc(it.subCategory||'')}" placeholder="Salary / Refund" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">`;
       const cCls = it.confidence === 'high' ? 't-ok' : it.confidence === 'low' ? 't-over' : 't-warn';
       return `<div class="rev-card ${esc(it.confidence||'medium')}" data-rid="${esc(it.id)}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
@@ -3000,9 +3160,9 @@ const Modals = {
           </select>
           ${it.type === 'Transfer'
             ? `<select class="rv-to" onchange="Actions.updateReviewField(${escJs(it.id)},'to',this.value);Modals.renderReviewInbox()">${toOpts}</select>`
-            : `<select class="rv-cat" onchange="Actions.updateReviewField(${escJs(it.id)},'category',this.value)">${catOpts}</select>`}
+            : `<select class="rv-cat" onchange="Actions.updateReviewField(${escJs(it.id)},'category',this.value);Modals.renderReviewInbox()">${catOpts}</select>`}
           <select class="rv-via" onchange="Actions.updateReviewField(${escJs(it.id)},'via',this.value);${(it.type==='Transfer'||it.type==='Savings')?'Modals.renderReviewInbox()':''}">${viaOpts}</select>
-          <input type="text" class="rv-sub" value="${esc(it.subCategory||'')}" placeholder="${it.type==='Transfer'?'CC Bill / Account Transfer':it.type==='Savings'?'Emergency Fund / APY / RD':'SubCategory'}" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">
+          ${subCell}
         </div>
         ${it.type === 'Savings' ? `<div class="rev-sav-to"><span>To Account</span><select class="rv-to" onchange="Actions.updateReviewField(${escJs(it.id)},'to',this.value)">${savToOpts}</select></div>` : ''}
         <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap">
@@ -3013,6 +3173,17 @@ const Modals = {
         </div>
       </div>`;
     }).join('') : '<div class="empty"><p>Review Inbox is empty — you are all caught up!</p></div>';
+  },
+  onReviewSubSel(sel, id) {
+    const wrap = sel.closest('.rv-sub-wrap');
+    const inp = wrap ? wrap.querySelector('.rv-sub') : null;
+    if (sel.value === '__OTHER__') {
+      if (inp) { inp.value = ''; inp.style.display = 'block'; inp.focus(); }
+      Actions.updateReviewField(id, 'subCategory', '');
+    } else {
+      if (inp) { inp.value = sel.value; inp.style.display = 'none'; }
+      Actions.updateReviewField(id, 'subCategory', sel.value);
+    }
   },
   openCsvImport() {
     const vias = [...Store.data.accounts.map(a => a.id), ...Store.data.creditCards.map(c => c.name)];
@@ -4443,15 +4614,20 @@ const AutoChat = {
 const Actions = {
   saveTxn(e, addAnother = false) {
     if (e && e.preventDefault) e.preventDefault();
-    const cat = el('mt-cat').value, sub = el('mt-sub').value.trim();
+    const norm = s => String(s || '').trim().toLowerCase();
+    const cat = String(el('mt-cat').value || '').trim();
+    const subSelEl = el('mt-sub-sel');
+    const sub = (subSelEl && subSelEl.value && subSelEl.value !== '__OTHER__' ? subSelEl.value : el('mt-sub').value).trim();
     const amt = evalMath(el('mt-amt').value);
     if (isNaN(amt) || amt <= 0) { UI.toast('Enter a valid amount or math expression (e.g. 450+120)', 'err'); return false; }
     if (cat && sub) {
       if (!Store.data.customSubs[cat]) Store.data.customSubs[cat] = [];
-      if (!Store.data.customSubs[cat].includes(sub)) Store.data.customSubs[cat].push(sub);
+      if (!Store.data.customSubs[cat].some(x => norm(x) === norm(sub))) Store.data.customSubs[cat].push(sub);
     }
-    const loan = Ledger.isLoansCat(cat) ? Store.data.loans.find(l => l.name.toLowerCase() === sub.toLowerCase()) : null;
-    const rd = (Modals.txnType === 'Savings') ? Store.data.rds.find(r => r.name.toLowerCase() === sub.toLowerCase()) : null;
+    const loan = (Modals.txnType === 'Expense' || Modals.txnType === 'Transfer')
+      ? Store.data.loans.find(l => norm(l.name) === norm(sub) && (Ledger.isLoansCat(cat) || Modals.txnType === 'Transfer'))
+      : null;
+    const rd = (Modals.txnType === 'Savings') ? Store.data.rds.find(r => norm(r.name) === norm(sub)) : null;
     const prevRec = Modals.editTxnId ? (Store.data.transactions.find(x => x.id === Modals.editTxnId) || {}) : {};
     const rec = {
       id: Modals.editTxnId || ('T_' + Date.now()), date: el('mt-date').value,
@@ -4462,9 +4638,10 @@ const Actions = {
       amount: amt, note: el('mt-note').value.trim(),
       reimbursable: !!(el('mt-reimb') && el('mt-reimb').checked && Modals.txnType === 'Expense'),
       fromReserve: !!(el('mt-from-res') && el('mt-from-res').checked && Modals.txnType === 'Expense'),
+      isReserve: !!(Modals.txnType === 'Savings' && (cat === 'Reserve' || (rd && rd.isReserve))),
       isBridge: !!(el('mt-bridge') && el('mt-bridge').checked && Modals.txnType === 'Transfer'),
-      loanId: loan ? loan.id : (Ledger.isLoansCat(cat) && sub && sub.toLowerCase() === (prevRec.subCategory || '').toLowerCase() ? (prevRec.loanId || '') : ''),
-      rdId: rd ? rd.id : (Modals.txnType === 'Savings' && sub && sub.toLowerCase() === (prevRec.subCategory || '').toLowerCase() ? (prevRec.rdId || '') : ''),
+      loanId: loan ? loan.id : (Ledger.isLoansCat(cat) && sub && norm(sub) === norm(prevRec.subCategory) ? (prevRec.loanId || '') : ''),
+      rdId: rd ? rd.id : (Modals.txnType === 'Savings' && sub && norm(sub) === norm(prevRec.subCategory) ? (prevRec.rdId || '') : ''),
       gmailMsgId: prevRec.gmailMsgId || ''
     };
     if (!rec.date) { UI.toast('Please pick a valid date', 'err'); return false; }
@@ -4481,11 +4658,16 @@ const Actions = {
     const isSplit = !Modals.editTxnId && Modals.txnType === 'Expense' && el('mt-split-chk').checked;
     if (isSplit) {
       const splitRows = [...document.querySelectorAll('#mt-split-rows .split-row-n')]
-        .map(row => ({
-          cat: row.querySelector('.sp-cat').value,
-          sub: (row.querySelector('.sp-sub') ? row.querySelector('.sp-sub').value.trim() : ''),
-          amt: parseFloat(row.querySelector('.sp-amt').value) || 0
-        }))
+        .map(row => {
+          const spSel = row.querySelector('.sp-sub-sel');
+          const spInp = row.querySelector('.sp-sub');
+          const subVal = (spSel && spSel.value && spSel.value !== '__OTHER__' ? spSel.value : (spInp ? spInp.value : '')).trim();
+          return {
+            cat: row.querySelector('.sp-cat').value,
+            sub: subVal,
+            amt: parseFloat(row.querySelector('.sp-amt').value) || 0
+          };
+        })
         .filter(s => s.amt > 0);
       if (!splitRows.length) { UI.toast('Enter at least one split amount', 'err'); return false; }
       const sumSplits = splitRows.reduce((s, x) => s + x.amt, 0);
@@ -4589,7 +4771,11 @@ const Actions = {
     const rows = [...document.querySelectorAll('#mat-rows .mat-row')].map(row => {
       const type = row.querySelector('.mat-type').value;
       const catVal = row.querySelector('.mat-cat').value;
-      const label = row.querySelector('.mat-lbl').value.trim();
+      const subSel = row.querySelector('.mat-sub-sel');
+      const lblInp = row.querySelector('.mat-lbl');
+      const label = (type === 'Expense' && subSel && subSel.style.display !== 'none' && subSel.value && subSel.value !== '__OTHER__'
+        ? subSel.value
+        : (lblInp ? lblInp.value : '')).trim();
       const amount = parseFloat(row.querySelector('.mat-amt').value) || 0;
       return { type, catVal, label, amount };
     }).filter(r => r.amount > 0);
@@ -4618,22 +4804,29 @@ const Actions = {
         orig = Store.data.transactions.splice(idx, 1)[0];
       }
       const splitRows = rows.map((r, i) => {
+        const normR = s => String(s || '').trim().toLowerCase();
         const isRD = r.type === 'Savings' && r.catVal.startsWith('rd:');
         const rd = isRD ? Store.data.rds.find(x => x.id === r.catVal.slice(3)) : null;
         const subName = r.label || (rd ? rd.name : (r.type === 'Savings' ? r.catVal.replace(/^sav:/, '') : ''));
         const isResFlag = !!(rd && rd.isReserve) || /reserve|maintenance/i.test(subName);
+        const catFinal = r.type === 'Savings' ? (isResFlag ? 'Reserve' : (/^(apy|ssy|ppf|nps|sip|mf)/i.test(subName) ? 'Investments' : 'Savings')) : r.catVal;
+        if (catFinal && subName) {
+          if (!Store.data.customSubs[catFinal]) Store.data.customSubs[catFinal] = [];
+          if (!Store.data.customSubs[catFinal].some(x => normR(x) === normR(subName))) Store.data.customSubs[catFinal].push(subName);
+        }
+        const hitLoan = (r.type === 'Expense' && Ledger.isLoansCat(catFinal) && subName) ? Store.data.loans.find(l => normR(l.name) === normR(subName)) : null;
         return {
           id: 'T_SP_' + ts + '_' + i,
           date: orig.date, ts: ts + i + 1, time: orig.time || '',
           type: r.type,
-          category: r.type === 'Savings' ? (isResFlag ? 'Reserve' : (/^(apy|ssy|ppf|nps|sip|mf)/i.test(subName) ? 'Investments' : 'Savings')) : r.catVal,
+          category: catFinal,
           subCategory: subName,
           via: orig.via,
           to: (rd && rd.to && rd.to !== orig.via) ? rd.to : '',
           amount: Math.round(r.amount * 100) / 100,
           note: `${subName || r.catVal}${orig.note ? ' · ' + orig.note : ''}`,
-          isReserve: isResFlag,
-          loanId: '',
+          isReserve: r.type === 'Savings' && isResFlag,
+          loanId: hitLoan ? hitLoan.id : '',
           rdId: rd ? rd.id : '',
           gmailMsgId: i === 0 ? (orig.gmailMsgId || '') : '',
           allocGroupId: gid
@@ -4690,22 +4883,29 @@ const Actions = {
     }
 
     const children = rows.map((r, i) => {
+      const normR = s => String(s || '').trim().toLowerCase();
       const isRD = r.type === 'Savings' && r.catVal.startsWith('rd:');
       const rd = isRD ? Store.data.rds.find(x => x.id === r.catVal.slice(3)) : null;
       const subName = r.label || (rd ? rd.name : (r.type === 'Savings' ? r.catVal.replace(/^sav:/, '') : ''));
       const isResFlag = !!(rd && rd.isReserve) || /reserve|maintenance/i.test(subName);
+      const catFinal = r.type === 'Savings' ? (isResFlag ? 'Reserve' : (/^(apy|ssy|ppf|nps|sip|mf)/i.test(subName) ? 'Investments' : 'Savings')) : r.catVal;
+      if (catFinal && subName) {
+        if (!Store.data.customSubs[catFinal]) Store.data.customSubs[catFinal] = [];
+        if (!Store.data.customSubs[catFinal].some(x => normR(x) === normR(subName))) Store.data.customSubs[catFinal].push(subName);
+      }
+      const hitLoan = (r.type === 'Expense' && Ledger.isLoansCat(catFinal) && subName) ? Store.data.loans.find(l => normR(l.name) === normR(subName)) : null;
       return {
         id: 'T_AL_' + ts + '_' + i,
         date: parent.date, ts: ts + i + 1, time: parent.time || '',
         type: r.type,
-        category: r.type === 'Savings' ? (isResFlag ? 'Reserve' : (/^(apy|ssy|ppf|nps|sip|mf)/i.test(subName) ? 'Investments' : 'Savings')) : r.catVal,
+        category: catFinal,
         subCategory: subName,
         via: toAcc,
         to: (rd && rd.to && rd.to !== toAcc) ? rd.to : '',
         amount: Math.round(r.amount * 100) / 100,
         note: `${subName || r.catVal} (from ${parent.via} transfer)`,
-        isReserve: isResFlag,
-        loanId: '',
+        isReserve: r.type === 'Savings' && isResFlag,
+        loanId: hitLoan ? hitLoan.id : '',
         rdId: rd ? rd.id : '',
         allocParentId: parent.id,
         allocGroupId: gid
@@ -4772,8 +4972,13 @@ const Actions = {
       const defExp = (Store.data.budgets.find(b => !b.isSavings) || {}).category || 'Shopping';
       it.category = val === 'Income' ? 'Income' : val === 'Savings' ? 'Savings' : val === 'Transfer' ? 'Transfer' : defExp;
       if (val === 'Transfer' && !it.subCategory) it.subCategory = 'Account Transfer';
+      else if (val !== 'Transfer' && it.subCategory && !Modals.getSubsForCat(it.category).some(s => s.toLowerCase() === String(it.subCategory).trim().toLowerCase())) it.subCategory = '';
       if (val === 'Income' || val === 'Expense') it.to = '';
       if (val === 'Savings' && it.to && !Store.data.accounts.some(a => a.id === it.to && a.id !== it.via)) it.to = '';
+    }
+    if (field === 'category' && it.subCategory) {
+      const allowed = Modals.getSubsForCat(val);
+      if (!allowed.some(s => s.toLowerCase() === String(it.subCategory).trim().toLowerCase())) it.subCategory = '';
     }
     if (field === 'to' && it.type === 'Transfer') {
       const isCC = Store.data.creditCards.some(c => c.name === val);
@@ -4782,11 +4987,31 @@ const Actions = {
     if (field === 'via' && (it.type === 'Transfer' || it.type === 'Savings') && it.to === val) it.to = '';
     Store.save();
   },
+  _enrichApprovedReview(it) {
+    const norm = s => String(s || '').trim().toLowerCase();
+    const cat = String(it.category || '').trim();
+    const sub = String(it.subCategory || '').trim();
+    if (cat && sub) {
+      if (!Store.data.customSubs[cat]) Store.data.customSubs[cat] = [];
+      if (!Store.data.customSubs[cat].some(x => norm(x) === norm(sub))) Store.data.customSubs[cat].push(sub);
+    }
+    const loan = !it.loanId && sub ? Store.data.loans.find(l => norm(l.name) === norm(sub) && (Ledger.isLoansCat(cat) || it.type === 'Transfer')) : null;
+    const rd = !it.rdId && sub && (it.type === 'Savings' || it.type === 'Transfer') ? Store.data.rds.find(r => norm(r.name) === norm(sub)) : null;
+    return {
+      id: it.id, date: it.date, ts: it.ts || Date.now(), time: it.time || '',
+      type: it.type, category: cat, subCategory: sub,
+      via: it.via, to: it.to || '', amount: Number(it.amount) || 0, note: it.note || '',
+      isReserve: it.category === 'Reserve' || !!it.isReserve || !!(rd && rd.isReserve),
+      loanId: it.loanId || (loan ? loan.id : ''),
+      rdId: it.rdId || (rd ? rd.id : ''),
+      gmailMsgId: it.gmailMsgId || ''
+    };
+  },
   approveReviewItem(id) {
     const idx = (Store.data.pendingGmail || []).findIndex(x => x.id === id);
     if (idx < 0) return;
     const it = Store.data.pendingGmail.splice(idx, 1)[0];
-    const clean = { id: it.id, date: it.date, ts: it.ts || Date.now(), time: it.time || '', type: it.type, category: it.category, subCategory: it.subCategory || '', via: it.via, to: it.to || '', amount: Number(it.amount) || 0, note: it.note || '', isReserve: it.category === 'Reserve' || !!it.isReserve, loanId: it.loanId || '', rdId: it.rdId || '', gmailMsgId: it.gmailMsgId || '' };
+    const clean = this._enrichApprovedReview(it);
     Store.data.transactions.push(clean);
     const labelMsg = () => {
       if (IS_GAS && it.gmailMsgId) {
@@ -4812,7 +5037,7 @@ const Actions = {
     const list = Store.data.pendingGmail || [];
     if (!list.length) return;
     const msgIds = list.map(x => x.gmailMsgId).filter(Boolean);
-    list.forEach(it => Store.data.transactions.push({ id: it.id, date: it.date, ts: it.ts || Date.now(), time: it.time || '', type: it.type, category: it.category, subCategory: it.subCategory || '', via: it.via, to: it.to || '', amount: Number(it.amount) || 0, note: it.note || '', isReserve: it.category === 'Reserve' || !!it.isReserve, loanId: it.loanId || '', rdId: it.rdId || '', gmailMsgId: it.gmailMsgId || '' }));
+    list.forEach(it => Store.data.transactions.push(this._enrichApprovedReview(it)));
     Store.data.pendingGmail = [];
     const labelAll = () => {
       if (IS_GAS && msgIds.length) {
@@ -6158,7 +6383,7 @@ const App = {
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '49',
+  APP_BUILD_VER: '50',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })

@@ -1,4 +1,4 @@
 {
-  "version": "49",
-  "note": "Restore Split & Approve in Gmail Review Inbox (Transfer, Savings & Expense) and add Destination Account picker for Savings"
+  "version": "50",
+  "note": "Fix Edit Transaction, Split & Gmail Review subcategory dropdowns, sync spent totals to Budget page, and fix settled Dues matching"
 }

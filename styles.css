@@ -316,7 +316,9 @@ table.compact th{padding:7px 9px}
 .freq-chip{border:1px solid var(--border);background:var(--surface);color:var(--text-2);font-size:.7rem;font-weight:600;padding:3px 9px;border-radius:99px;cursor:pointer;transition:.12s}
 .freq-chip:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .amt-math-out{font-size:.72rem;font-weight:700;color:var(--accent);text-align:center;margin:-6px 0 8px;min-height:14px}
-.split-row-n{display:grid;grid-template-columns:1.1fr 1fr .8fr 28px;gap:6px;align-items:center}
+.split-row-n{display:grid;grid-template-columns:1.05fr 1.05fr .8fr 28px;gap:6px;align-items:start}
+.sp-sub-wrap,.mat-sub-wrap,.rv-sub-wrap{display:flex;flex-direction:column;gap:4px;min-width:0;width:100%}
+.sp-sub-wrap select,.sp-sub-wrap input,.mat-sub-wrap select,.mat-sub-wrap input,.rv-sub-wrap select,.rv-sub-wrap input{width:100%;min-width:0}
 @media(max-width:480px){.split-row-n{grid-template-columns:1fr 1fr 26px}.split-row-n .sp-amt{grid-column:1 / 3}}
 
 /* CC Billed vs Unbilled */
@@ -1041,7 +1043,7 @@ body[data-mode="simple"] .adv-only{display:none!important}
 .mat-sum{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;padding:9px 11px;border-radius:9px;background:var(--surface);border:1px solid var(--border);font-size:.78rem}
 .alloc-pill{font-size:.63rem;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:5px;background:rgba(13,148,136,.13);color:#0d9488;border:1px solid rgba(13,148,136,.28);cursor:pointer}
 .alloc-pill:hover{background:rgba(13,148,136,.22)}
-@media(max-width:560px){.mat-row{grid-template-columns:1fr 1fr 26px;gap:6px}.mat-row .mat-lbl{grid-column:1 / 3}.mat-row .mat-amt{grid-column:1 / 3}}
+@media(max-width:560px){.mat-row{grid-template-columns:1fr 1fr 26px;gap:6px}.mat-row .mat-lbl,.mat-row .mat-sub-wrap{grid-column:1 / 3}.mat-row .mat-amt{grid-column:1 / 3}}
 @keyframes spin360{to{transform:rotate(360deg)}}
 .tb-icon-btn.spinning svg{animation:spin360 .7s linear infinite}
 .rs-presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:11px}
