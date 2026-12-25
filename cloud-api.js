@@ -700,8 +700,8 @@
       const bankMatch = detectBank(fullText, userAccounts);
       const ccName = ccMatch.name, bankName = bankMatch.id;
 
-      const isCCBillReceipt = isCCMentioned && /(payment.*received|received.*payment|thank you for your payment|credited towards.*card|bill payment.*successful|payment.*credited to.*card)/i.test(text);
-      const isBankToCCPay = !isCCBillReceipt && /debited/i.test(text) && /(cred club|cred\.club|cred pay|billdesk.*card|credit card bill|sbi card|hdfc.*credit card|icici.*credit card|rbl.*credit card|axis.*credit card)/i.test(text);
+      const isCCBillReceipt = isCCMentioned && /(payment.*received|received.*payment|thank you for your payment|credited towards.*card|bill payment.*successful|payment.*credited to.*card|amount.*received.*towards)/i.test(text);
+      const isBankToCCPay = !isCCBillReceipt && /\b(debited|paid|transferred|deducted)\b/i.test(text) && /(cred club|cred\.club|cred\s*pay|dreamplug|cheq\.one|billdesk.*card|bbps.*credit|credit\s*card\s*(?:bill|payment|pay|dues)|cc\s*(?:bill|payment|pay)|card\s*bill\s*pay|payment\s*towards.*card|sbi\s*cards?|hdfc.*credit\s*card|icici.*credit\s*card|rbl.*credit\s*card|axis.*credit\s*card|kotak.*credit\s*card|onecard|amex|indmoney.*card|paytm.*credit\s*card|amazon.*credit\s*card)/i.test(text);
       const headText = subject + ' ' + cleanBody.slice(0, 260);
       const isIncomingCredit = !isCCMentioned && /\b(has been credited|is credited|credited to your|credited with|deposited in|received in your|salary credited|refund.*credited|reversal)\b/i.test(headText);
       const isCCRefund = isCCMentioned && !isCCBillReceipt && /(refund|reversed|reversal|credited back)/i.test(text);
