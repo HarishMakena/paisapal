@@ -634,34 +634,59 @@ const Ledger = {
     const target = Number(b.amount) || 0;
     const tol = Math.max(1, target * 0.15);
     const bc = norm(b.category), ps = norm(b.presetSub);
-    const matches = tx.filter(t => t.type === 'Expense' && norm(t.category) === bc && (!ps || norm(t.subCategory) === ps));
+    const inCat = tx.filter(t => (t.type === 'Expense' || t.type === 'Savings') && norm(t.category) === bc);
+    const matches = ps ? inCat.filter(t => norm(t.subCategory) === ps) : inCat;
     if (matches.some(t => Math.abs((Number(t.amount) || 0) - target) <= tol)) return true;
-    const sum = matches.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    return target > 0 && sum >= target * 0.85;
+    const subSum = matches.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    if (target > 0 && subSum >= target * 0.85) return true;
+    // Also treat preset as paid when the entire category's budget is already spent (prevents stale presetSub mismatches)
+    const catSum = inCat.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    return target > 0 && catSum >= target * 0.85;
   },
   /**
-   * Returns unpaid committed obligations (Fixed Presets + Active EMIs + Active RDs)
-   * remaining inside the selected salary cycle for true "Safe-to-Spend Today".
-   * Returns 0 for past cycles so historical views aren't penalized as unpaid.
+   * Single source of truth for real dated dues inside the selected salary cycle (v55):
+   * - Billed Credit Cards (with unpaid billed balance & due date in cycle or overdue)
+   * - Active Loans / EMIs (unpaid & due date strictly inside cycle [start, end])
+   * - Active RDs (unpaid inside current/active cycle)
+   * Fixed Preset budget lines are intentionally excluded (they live on the Budget page).
    */
-  upcomingFixedTotal(y, m) {
-    const { end } = this.cycle(y, m);
-    if (end < DateUtil.today()) return 0;
-    const tx = this.cycleTxns(y, m);
-    let amt = 0;
-    Store.data.budgets.filter(b => b.isPreset && b.amount > 0).forEach(b => {
-      if (!this.isPresetPaid(tx, b)) amt += Number(b.amount) || 0;
+  cycleDues(y, m) {
+    const { start, end } = this.cycle(y, m);
+    const td = DateUtil.today();
+    if (end < td) return { ccDues:[], loanDues:[], rdDues:[], billedCCDue:0, upcomingFixed:0, totalDues:0, dueCount:0, start, end };
+    const isCur = (td >= start && td <= end);
+    const ccDues = [];
+    Store.data.creditCards.forEach(c => {
+      const sp = this.ccStatementSplit(c, end);
+      if (sp.billed <= 0) return;
+      const dueISO = this.dueDateInCycle(c.dueDay, y, m);
+      const inWin = dueISO >= start && dueISO <= end;
+      const over = isCur && td > dueISO;
+      if (inWin || over || dueISO < start) ccDues.push({ card: c, sp, dueISO, over });
     });
+    const loanDues = [];
     Store.data.loans.forEach(l => {
       if (!this.isLoanActiveInCycle(l, y, m)) return;
       const st = this.loanStats(l);
-      if (st.remMonths > 0 && !st.paidThisCycle) amt += Number(l.emi) || 0;
+      if (st.remMonths <= 0 || st.paidThisCycle) return;
+      const dueISO = this.dueDateInCycle(l.dueDay || 10, y, m);
+      if (dueISO >= start && dueISO <= end) loanDues.push({ loan: l, st, dueISO, over: isCur && td > dueISO });
     });
-    Store.data.rds.forEach(r => {
-      const st = this.rdStats(r);
-      if (st.remMonths > 0 && !st.paidThisCycle) amt += Number(r.amount) || 0;
-    });
-    return amt;
+    const rdDues = [];
+    if (isCur) {
+      Store.data.rds.forEach(r => {
+        const st = this.rdStats(r);
+        if (st.remMonths <= 0 || st.paidThisCycle) return;
+        rdDues.push({ rd: r, st });
+      });
+    }
+    const billedCCDue = ccDues.reduce((s, x) => s + x.sp.billed, 0);
+    const upcomingFixed = loanDues.reduce((s, x) => s + (Number(x.loan.emi) || 0), 0)
+      + rdDues.reduce((s, x) => s + (Number(x.rd.amount) || 0), 0);
+    return { ccDues, loanDues, rdDues, billedCCDue, upcomingFixed, totalDues: billedCCDue + upcomingFixed, dueCount: ccDues.length + loanDues.length + rdDues.length, start, end };
+  },
+  upcomingFixedTotal(y, m) {
+    return this.cycleDues(y, m).upcomingFixed;
   },
   /**
    * Computes 3-month rolling median per category across active cycles
@@ -1313,83 +1338,36 @@ const Views = {
     if (el('revCountBadge')) el('revCountBadge').textContent = pendingCnt;
     if (el('cycBadge')) el('cycBadge').textContent = `Day ${a.elapsed}/${a.totalDays}`;
 
-    // Unified Action Strip (merges due alerts, due confirms & Gmail Review nudge with zero dupes)
-    const chips = [];
+    // Single source of truth for real dated dues in this cycle (excludes Fixed Presets)
+    const dues = Ledger.cycleDues(Store.year, Store.month);
+    const { upcomingFixed, billedCCDue, totalDues, dueCount } = dues;
+
+    // Build Action Needed items (Gmail alerts + Overdue CCs + Unpaid EMIs/RDs due in this cycle)
+    const anItems = [];
     if (pendingCnt > 0) {
-      chips.push(`<div class="act-chip info"><span><strong>${pendingCnt}</strong> Gmail alert(s) to review</span><button class="btn btn-primary btn-xs" onclick="Modals.openReviewInbox()">Review</button></div>`);
+      anItems.push(`<div class="an-chip info"><span><strong>${pendingCnt}</strong> Gmail alert(s)</span><button class="btn btn-primary btn-xs" onclick="Modals.openReviewInbox()">Review</button></div>`);
     }
-    if (isCurrentCycle) {
-      // Only show OVERDUE Credit Card alerts in Action Strip — active CCs already have their own metallic card row below!
-      Store.data.creditCards.forEach(c => {
-        const sp = Ledger.ccStatementSplit(c, end);
-        if (sp.billed <= 0) return;
-        const dueISO = Ledger.dueDateInCycle(c.dueDay, Store.year, Store.month);
-        const diff = DateUtil.diffDays(td, dueISO);
-        if (diff < 0 && !UI.dismissedConfirm[`CC_${c.name}`]) {
-          chips.push(`<div class="act-chip urgent"><span><strong>${esc(c.name)}</strong> ${UI.mask(UI.inr(sp.billed))} &middot; OVERDUE</span><button class="btn btn-primary btn-xs" onclick="Modals.openPayCC(${escJs(c.name)},${sp.billed})">Pay</button><button class="act-btn" onclick="UI.dismissedConfirm[${escJs('CC_'+c.name)}]=true;Views.dashboard()" aria-label="Dismiss">&times;</button></div>`);
-        }
-      });
-      Store.data.loans.forEach(l => {
-        if (!Ledger.isLoanActiveInCycle(l, Store.year, Store.month)) return;
-        const st = Ledger.loanStats(l);
-        if (st.remMonths <= 0 || st.paidThisCycle) return;
-        const dueISO = Ledger.dueDateInCycle(l.dueDay, Store.year, Store.month);
-        const diff = DateUtil.diffDays(td, dueISO);
-        if (diff < 0 && !UI.dismissedConfirm[`L_${l.id}`]) {
-          chips.push(`<div class="act-chip urgent"><span><strong>${esc(l.name)}</strong> ${UI.mask(UI.inr(l.emi))} &middot; OVERDUE</span><button class="btn btn-primary btn-xs" onclick="Actions.payLoan(${escJs(l.id)})">Log</button><button class="act-btn" onclick="UI.dismissedConfirm[${escJs('L_'+l.id)}]=true;Views.dashboard()" aria-label="Dismiss">&times;</button></div>`);
-        }
-      });
+    dues.ccDues.filter(x => x.over).forEach(x => {
+      anItems.push(`<div class="an-chip urgent"><span><strong>${esc(x.card.name)}</strong> ${UI.mask(UI.inr(x.sp.billed))} · OVERDUE</span><button class="btn btn-primary btn-xs" onclick="Modals.openPayCC(${escJs(x.card.name)},${x.sp.billed})">Pay</button></div>`);
+    });
+    dues.loanDues.forEach(x => {
+      const when = x.over ? 'OVERDUE' : `Due ${DateUtil.pretty(x.dueISO)}`;
+      anItems.push(`<div class="an-chip ${x.over?'urgent':''}"><span><strong>${esc(x.loan.name)}</strong> ${UI.mask(UI.inr(x.loan.emi))} · ${when}</span><button class="btn btn-primary btn-xs" onclick="Actions.payLoan(${escJs(x.loan.id)})">Log</button></div>`);
+    });
+    dues.rdDues.forEach(x => {
+      anItems.push(`<div class="an-chip"><span><strong>${esc(x.rd.name)}</strong> ${UI.mask(UI.inr(x.rd.amount))} · ${x.rd.isReserve?'Reserve RD':'RD'}</span><button class="btn btn-primary btn-xs" onclick="Actions.depositRD(${escJs(x.rd.id)})">Deposit</button></div>`);
+    });
+    const bellCnt = pendingCnt + dues.dueCount;
+    if (el('tbBellBadge')) {
+      el('tbBellBadge').textContent = bellCnt;
+      el('tbBellBadge').style.display = bellCnt > 0 ? 'inline-flex' : 'none';
     }
-    const actEl = el('dash-actions');
-    if (actEl) {
-      actEl.className = 'action-strip' + (chips.length ? ' show' : '');
-      actEl.innerHTML = chips.slice(0, 4).join('');
+    const anBox = el('dash-action-needed');
+    if (anBox) {
+      anBox.style.display = (anItems.length > 0 && !showOb) ? 'flex' : 'none';
+      if (el('dash-an-cnt')) el('dash-an-cnt').textContent = anItems.length;
+      if (el('dash-an-items')) el('dash-an-items').innerHTML = anItems.join('');
     }
-
-    // Upcoming Bills / Fixed Presets / EMI / RD Calendar Strip (excludes CCs already shown on metallic cards below!)
-    const unpaidPresets = end >= td
-      ? Store.data.budgets.filter(b => b.isPreset && b.amount > 0 && !Ledger.isPresetPaid(a.tx, b))
-      : [];
-    const billCal = el('dash-bills-cal');
-    if (billCal) {
-      const bItems = [];
-      const curDay = Number(td.slice(8, 10)) || 1;
-      const daysUntil = day => {
-        const d = Math.min(31, Math.max(1, Number(day) || 1));
-        return d >= curDay ? (d - curDay) : (30 - curDay + d);
-      };
-      unpaidPresets.forEach(b => {
-        bItems.push({ kind:'bill', sort:50, name:b.presetSub || b.category, amt:Number(b.amount)||0, dueTxt:'Fixed Bill', act:`Actions.postSinglePreset(${escJs(b.category)})`, lbl:'Log' });
-      });
-      Store.data.loans.forEach(l => {
-        if (!Ledger.isLoanActiveInCycle(l, Store.year, Store.month)) return;
-        const st = Ledger.loanStats(l);
-        if (st.remMonths <= 0 || st.paidThisCycle) return;
-        const left = daysUntil(l.dueDay || 10);
-        bItems.push({ kind:'loan', sort:left, name:l.name, amt:Number(l.emi)||0, dueTxt: left===0?'Today':left===1?'Tomorrow':`Due ${l.dueDay||10}th`, act:`Actions.payLoan(${escJs(l.id)})`, lbl:'Log' });
-      });
-      Store.data.rds.forEach(r => {
-        const st = Ledger.rdStats(r);
-        if (st.remMonths <= 0 || st.paidThisCycle) return;
-        bItems.push({ kind:'rd', sort:99, name:r.name, amt:Number(r.amount)||0, dueTxt:'Monthly RD', act:`Actions.depositRD(${escJs(r.id)})`, lbl:'Deposit' });
-      });
-      bItems.sort((x, y) => x.sort - y.sort);
-      billCal.innerHTML = bItems.map(bi => `
-        <div class="bc-pill ${bi.kind}">
-          <div class="bc-pill-top"><span class="bc-pill-name" title="${esc(bi.name)}">${esc(bi.name)}</span><span class="bc-pill-due">${bi.dueTxt}</span></div>
-          <div class="bc-pill-bot"><strong class="tnum" style="font-size:.82rem">${UI.mask(UI.inr(bi.amt))}</strong><button type="button" class="btn btn-ghost btn-xs" style="padding:2px 7px;font-size:.66rem" onclick="${bi.act}">${bi.lbl}</button></div>
-        </div>`).join('');
-      billCal.classList.toggle('show', bItems.length > 0 && !showOb);
-    }
-
-    // Row 1: Compact 4-KPI Strip (per-card eye mask; NO Net Liquid Cash wealth illusion)
-    const upcomingFixed = Ledger.upcomingFixedTotal(Store.year, Store.month);
-    const billedCCDue = Store.data.creditCards.reduce((s, c) => s + Ledger.ccStatementSplit(c, end).billed, 0);
-    const totalDues = upcomingFixed + billedCCDue;
-    const dueCount = (billedCCDue > 0 ? Store.data.creditCards.filter(c => Ledger.ccStatementSplit(c, end).billed > 0).length : 0)
-      + unpaidPresets.length
-      + Store.data.loans.filter(l => { if (!Ledger.isLoanActiveInCycle(l, Store.year, Store.month)) return false; const st = Ledger.loanStats(l); return st.remMonths > 0 && !st.paidThisCycle; }).length
-      + Store.data.rds.filter(r => { const st = Ledger.rdStats(r); return st.remMonths > 0 && !st.paidThisCycle; }).length;
     const ytdSav = Store.data.transactions.filter(t => t.type === 'Savings' && !Ledger.isReserveTxn(t) && t.date.startsWith(String(Store.year))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
     const avail = a.inc - a.totExp - a.sav - upcomingFixed;
@@ -1455,9 +1433,9 @@ const Views = {
       el('k-dues-cnt').className = `ks-pill ${dueCount > 0 ? 'warn' : 'dn'}`;
     }
     if (el('ks-dues')) {
-      const hasOver = chips.some(ch => ch.includes('OVERDUE'));
+      const hasOver = dues.ccDues.some(x => x.over) || dues.loanDues.some(x => x.over);
       el('ks-dues').classList.toggle('dues-urgent', hasOver);
-      el('ks-dues').title = `Upcoming Dues = Billed CC (${UI.mask(UI.inr(billedCCDue))}) + Pending Fixed/EMI/RD (${UI.mask(UI.inr(upcomingFixed))})`;
+      el('ks-dues').title = `Upcoming Dues = Billed CC (${UI.mask(UI.inr(billedCCDue))}) + Pending EMI/RD (${UI.mask(UI.inr(upcomingFixed))})`;
     }
     if (el('dash-bento-wrap')) el('dash-bento-wrap').classList.toggle('dash-empty-hide', Store.data.transactions.length === 0);
 
@@ -1491,16 +1469,13 @@ const Views = {
         return `<div class="cc-phys ${over?'overdue':''}" style="background:${grad}" onclick="event.stopPropagation();Router.go('transactions',{via:${escJs(c.name)}})" title="View ${esc(c.name)} transactions">
           <div class="cc-p-top">
             <div class="cc-p-name"><span class="cc-chip"></span><span>${esc(c.name)}</span></div>
-            ${due > 0 ? `<button class="cc-p-pay" onclick="event.stopPropagation();Modals.openPayCC(${escJs(c.name)},${sp.billed>0?sp.billed:due})">Pay</button>` : isCredit ? '<span style="font-size:.66rem;font-weight:700;color:#bae6fd">CR</span>' : '<span style="font-size:.66rem;font-weight:700;color:#6ee7b7">Settled</span>'}
+            ${due > 0 ? `<button class="cc-p-pay" onclick="event.stopPropagation();Modals.openPayCC(${escJs(c.name)},${sp.billed>0?sp.billed:due})">Pay</button>` : isCredit ? '<span style="font-size:.6rem;font-weight:700;color:#bae6fd">CR</span>' : '<span style="font-size:.6rem;font-weight:700;color:#6ee7b7">Settled</span>'}
           </div>
-          <div class="cc-p-amt tnum">${isCredit ? UI.mask('+' + UI.inr(Math.abs(rawBal))) : UI.mask(UI.inr(due))}</div>
-          <div>
-            <div class="cc-p-bar"><div class="cc-p-bar-f" style="width:${Math.min(pct,100)}%;background:${pct>70?'#fb7185':pct>=30?'#fbbf24':'#e0ab4f'}"></div></div>
-            <div class="cc-p-bot">
-              <span>${c.last4 ? '•••• ' + esc(c.last4) : (over ? 'OVERDUE' : 'Due ' + c.dueDay + ' ' + MSH[Store.month])}</span>
-              <span>${due > 0 ? (sp.unbilled > 0 ? 'Billed ' + UI.mask(UI.inr(sp.billed)) : pct + '% used') : 'Clear'}</span>
-            </div>
+          <div class="cc-p-mid">
+            <span class="cc-p-amt tnum">${isCredit ? UI.mask('+' + UI.inr(Math.abs(rawBal))) : UI.mask(UI.inr(due))}</span>
+            <span class="cc-p-meta">${over ? 'OVERDUE' : (c.last4 ? '••' + esc(c.last4) + ' · ' : 'Due ' + c.dueDay + ' ' + MSH[Store.month] + ' · ')}${due > 0 ? (sp.unbilled > 0 ? 'Billed ' + UI.mask(UI.inr(sp.billed)) : pct + '%') : 'Clear'}</span>
           </div>
+          <div class="cc-p-bar"><div class="cc-p-bar-f" style="width:${Math.min(pct,100)}%;background:${pct>70?'#fb7185':pct>=30?'#fbbf24':'#e0ab4f'}"></div></div>
         </div>`;
       }).join('');
       el('cc-dots').innerHTML = activeCards.map((_, i) => `<span class="cc-dot ${i===0?'active':''}"></span>`).join('');
@@ -3351,72 +3326,54 @@ const Modals = {
     const body = el('dr-body'), foot = el('dr-foot');
     if (!body || !foot) return;
 
-    if (kind === 'dues') {
-      el('dr-title').textContent = 'Upcoming Dues Breakdown';
-      el('dr-sub').textContent = `${DateUtil.pretty(start)} – ${DateUtil.pretty(end)}`;
-      const ccRows = [];
-      Store.data.creditCards.forEach(c => {
-        const sp = Ledger.ccStatementSplit(c, end);
-        if (sp.billed <= 0) return;
-        const dueISO = Ledger.dueDateInCycle(c.dueDay, Store.year, Store.month);
-        const over = td >= start && td <= end && td > dueISO;
-        ccRows.push({ name: c.name, amt: sp.billed, sub: `${over ? 'OVERDUE · ' : ''}Due ${DateUtil.pretty(dueISO)}${sp.unbilled > 0 ? ' · +' + UI.mask(UI.inr(sp.unbilled)) + ' unbilled' : ''}`, over });
-      });
-      const presetRows = end >= td ? Store.data.budgets.filter(b => b.isPreset && b.amount > 0 && !Ledger.isPresetPaid(a.tx, b)) : [];
-      const loanRows = Store.data.loans.filter(l => Ledger.isLoanActiveInCycle(l, Store.year, Store.month) && Ledger.loanStats(l).remMonths > 0 && !Ledger.loanStats(l).paidThisCycle);
-      const rdRows = Store.data.rds.filter(r => Ledger.rdStats(r).remMonths > 0 && !Ledger.rdStats(r).paidThisCycle);
-      const tot = ccRows.reduce((s, r) => s + r.amt, 0)
-        + presetRows.reduce((s, b) => s + (Number(b.amount) || 0), 0)
-        + loanRows.reduce((s, l) => s + (Number(l.emi) || 0), 0)
-        + rdRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    if (kind === 'dues' || kind === 'actions') {
+      const isAct = kind === 'actions';
+      el('dr-title').textContent = isAct ? 'Action Needed' : 'Upcoming Dues';
+      el('dr-sub').textContent = `${DateUtil.pretty(start)} – ${DateUtil.pretty(end)} · Dated obligations in this cycle`;
+      const dues = Ledger.cycleDues(Store.year, Store.month);
+      const pendingCnt = isAct ? (Store.data.pendingGmail || []).length : 0;
 
       let html = '';
-      if (ccRows.length) {
-        html += `<div class="dr-grp">Credit Cards (Billed)</div>` + ccRows.map(r => `
-          <div class="dr-row ${r.over ? 'overdue' : ''}">
-            <div class="dr-row-l"><div class="dr-row-t">${esc(r.name)}</div><div class="dr-row-s">${r.sub}</div></div>
-            <div class="dr-row-r">
-              <strong class="tnum" style="font-size:.85rem">${UI.mask(UI.inr(r.amt))}</strong>
-              <button class="btn btn-ghost btn-xs" onclick="Modals.close('m-drill');Router.go('transactions',{via:${escJs(r.name)}})">Txns</button>
-              <button class="btn btn-primary btn-xs" onclick="Modals.close('m-drill');Modals.openPayCC(${escJs(r.name)},${r.amt})">Pay</button>
-            </div>
-          </div>`).join('');
-      }
-      if (presetRows.length) {
-        html += `<div class="dr-grp">Fixed Preset Bills</div>` + presetRows.map(b => `
-          <div class="dr-row">
-            <div class="dr-row-l"><div class="dr-row-t">${esc(b.presetSub || b.category)}</div><div class="dr-row-s">${esc(b.category)} · ${esc(b.presetVia || Store.primaryBank())}</div></div>
-            <div class="dr-row-r">
-              <strong class="tnum" style="font-size:.85rem">${UI.mask(UI.inr(b.amount))}</strong>
-              <button class="btn btn-primary btn-xs" onclick="Actions.postSinglePreset(${escJs(b.category)});Modals.openDrill('dues')">Log</button>
-            </div>
-          </div>`).join('');
-      }
-      if (loanRows.length) {
-        html += `<div class="dr-grp">Loans &amp; EMIs</div>` + loanRows.map(l => {
-          const dueISO = Ledger.dueDateInCycle(l.dueDay || 10, Store.year, Store.month);
-          const over = td >= start && td <= end && td > dueISO;
-          return `<div class="dr-row ${over ? 'overdue' : ''}">
-            <div class="dr-row-l"><div class="dr-row-t">${esc(l.name)}</div><div class="dr-row-s">${over ? 'OVERDUE · ' : ''}Due ${DateUtil.pretty(dueISO)} · ${esc(l.via)}</div></div>
-            <div class="dr-row-r">
-              <strong class="tnum" style="font-size:.85rem">${UI.mask(UI.inr(l.emi))}</strong>
-              <button class="btn btn-primary btn-xs" onclick="Actions.payLoan(${escJs(l.id)});Modals.openDrill('dues')">Log</button>
-            </div>
+      if (isAct && pendingCnt > 0) {
+        html += `<div class="dr-grp">Gmail Review Inbox</div>
+          <div class="dr-row" style="border-left:3px solid var(--accent)">
+            <div class="dr-row-l"><div class="dr-row-t">${pendingCnt} alert(s) waiting for review</div><div class="dr-row-s">Verify category, split, or skip forever</div></div>
+            <div class="dr-row-r"><button class="btn btn-primary btn-xs" onclick="Modals.close('m-drill');Modals.openReviewInbox()">Review</button></div>
           </div>`;
-        }).join('');
       }
-      if (rdRows.length) {
-        html += `<div class="dr-grp">Recurring Deposits</div>` + rdRows.map(r => `
-          <div class="dr-row">
-            <div class="dr-row-l"><div class="dr-row-t">${esc(r.name)}</div><div class="dr-row-s">${r.isReserve ? 'Reserve RD (Expense)' : 'Wealth RD (Savings)'} · ${esc(r.via || Store.primaryBank())}</div></div>
+      if (dues.ccDues.length) {
+        html += `<div class="dr-grp">Credit Cards (Billed)</div>` + dues.ccDues.map(x => `
+          <div class="dr-row ${x.over ? 'overdue' : ''}">
+            <div class="dr-row-l"><div class="dr-row-t">${esc(x.card.name)}</div><div class="dr-row-s">${x.over ? 'OVERDUE · ' : ''}Due ${DateUtil.pretty(x.dueISO)}${x.sp.unbilled > 0 ? ' · +' + UI.mask(UI.inr(x.sp.unbilled)) + ' unbilled' : ''}</div></div>
             <div class="dr-row-r">
-              <strong class="tnum" style="font-size:.85rem">${UI.mask(UI.inr(r.amount))}</strong>
-              <button class="btn btn-primary btn-xs" onclick="Actions.depositRD(${escJs(r.id)});Modals.openDrill('dues')">Deposit</button>
+              <strong class="tnum" style="font-size:.85rem">${UI.mask(UI.inr(x.sp.billed))}</strong>
+              <button class="btn btn-ghost btn-xs" onclick="Modals.close('m-drill');Router.go('transactions',{via:${escJs(x.card.name)}})">Txns</button>
+              <button class="btn btn-primary btn-xs" onclick="Modals.close('m-drill');Modals.openPayCC(${escJs(x.card.name)},${x.sp.billed})">Pay</button>
             </div>
           </div>`).join('');
       }
-      html = html ? html + `<div class="dr-tot"><span>Total Pending Dues</span><span class="tnum">${UI.mask(UI.inr(tot))}</span></div>`
-        : '<div class="empty"><p>All dues are clear for this cycle!</p></div>';
+      if (dues.loanDues.length) {
+        html += `<div class="dr-grp">Loans &amp; EMIs</div>` + dues.loanDues.map(x => `
+          <div class="dr-row ${x.over ? 'overdue' : ''}">
+            <div class="dr-row-l"><div class="dr-row-t">${esc(x.loan.name)}</div><div class="dr-row-s">${x.over ? 'OVERDUE · ' : ''}Due ${DateUtil.pretty(x.dueISO)} · ${esc(x.loan.via)}</div></div>
+            <div class="dr-row-r">
+              <strong class="tnum" style="font-size:.85rem">${UI.mask(UI.inr(x.loan.emi))}</strong>
+              <button class="btn btn-primary btn-xs" onclick="Actions.payLoan(${escJs(x.loan.id)});Modals.openDrill(${escJs(kind)})">Log</button>
+            </div>
+          </div>`).join('');
+      }
+      if (dues.rdDues.length) {
+        html += `<div class="dr-grp">Recurring Deposits</div>` + dues.rdDues.map(x => `
+          <div class="dr-row">
+            <div class="dr-row-l"><div class="dr-row-t">${esc(x.rd.name)}</div><div class="dr-row-s">${x.rd.isReserve ? 'Reserve RD (Expense)' : 'Wealth RD (Savings)'} · ${esc(x.rd.via || Store.primaryBank())}</div></div>
+            <div class="dr-row-r">
+              <strong class="tnum" style="font-size:.85rem">${UI.mask(UI.inr(x.rd.amount))}</strong>
+              <button class="btn btn-primary btn-xs" onclick="Actions.depositRD(${escJs(x.rd.id)});Modals.openDrill(${escJs(kind)})">Deposit</button>
+            </div>
+          </div>`).join('');
+      }
+      html = html ? html + (dues.totalDues > 0 ? `<div class="dr-tot"><span>Total Pending Dues</span><span class="tnum">${UI.mask(UI.inr(dues.totalDues))}</span></div>` : '')
+        : `<div class="empty"><p>${isAct ? 'All caught up — no pending actions!' : 'All dues are clear for this cycle!'}</p></div>`;
       body.innerHTML = html;
       foot.innerHTML = `<button class="btn btn-ghost" onclick="Modals.close('m-drill');Router.go('accounts')">Manage Accounts</button><button class="btn btn-primary" onclick="Modals.close('m-drill')">Done</button>`;
     } else if (kind === 'savings') {
@@ -6669,7 +6626,7 @@ const App = {
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '54',
+  APP_BUILD_VER: '55',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })

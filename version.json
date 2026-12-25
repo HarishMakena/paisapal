@@ -1,4 +1,4 @@
 {
-  "version": "54",
-  "note": "Compact metallic CC cards (KPI-card height), exact drill-down modals for Dues/Savings/Safe-to-Spend, card-specific txn click, and tighter Bento/Donut/Recent redesign"
+  "version": "55",
+  "note": "Compact 58px metallic CC cards, unified Desktop Action Needed bar + Mobile Bell icon, real dated-only dues inside cycle window, and fixed isPresetPaid matching"
 }
