@@ -1,4 +1,4 @@
 {
-  "version": "58",
+  "version": "v1.5",
   "note": "1-Page Yearly/Quarterly Consolidated Report (PDF/HTML), Service Worker offline cache, 429/5xx retry backoff, Gmail Reserve RD parity, Emergency Fund Runway & Close-Cycle Wizard"
 }
