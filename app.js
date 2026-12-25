@@ -1981,7 +1981,6 @@ const Views = {
 
   accounts() {
     const { start, end } = Ledger.cycle(Store.year, Store.month);
-    const { start, end } = Ledger.cycle(Store.year, Store.month);
     const tdAcc = DateUtil.today();
     const isCurrentCycle = (tdAcc >= start && tdAcc <= end);
     const balCutoff = isCurrentCycle ? tdAcc : end;
@@ -5927,7 +5926,7 @@ const App = {
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '45',
+  APP_BUILD_VER: '46',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })

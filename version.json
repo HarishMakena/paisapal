@@ -1,4 +1,4 @@
 {
-  "version": "45",
-  "note": "Full 13-point personal finance overhaul: Reserves/Bridge/Investments, Split sub-mapping, 32 icons, Kakeibo/50-30-20, Pull-to-Refresh & Settings overhaul"
+  "version": "46",
+  "note": "Fix duplicate start/end declaration blocking v45 startup"
 }
