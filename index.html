@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=1.58.1"></script>
-<script src="cloud-api.js?v=1.58.1"></script>
-<link rel="stylesheet" href="styles.css?v=1.58.1">
+<script src="config.js?v=1.59.0"></script>
+<script src="cloud-api.js?v=1.59.0"></script>
+<link rel="stylesheet" href="styles.css?v=1.59.0">
 </head>
 <body>
 
@@ -42,7 +42,7 @@
           <path d="M23 23h18M23 29.5h18M23 36l12.5 10.5M23 36h5.5a6.5 6.5 0 000-13" fill="none" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
-      <span class="sb-title">PaisaPal <span class="sb-ver">v1.58</span></span>
+      <span class="sb-title">PaisaPal <span class="sb-ver">v1.59</span></span>
     </div>
     <button class="sb-btn" onclick="event.stopPropagation();UI.setSidebarExpanded(false)" title="Collapse Menu" aria-label="Collapse Sidebar">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 17v5M9 10.76a2 2 0 01-1.11 1.79l-1.78.9A2 2 0 005 15.24V16a1 1 0 001 1h12a1 1 0 001-1v-.76a2 2 0 00-1.11-1.79l-1.78-.9A2 2 0 0115 10.76V7a1 1 0 011-1 2 2 0 000-4H8a2 2 0 000 4 1 1 0 011 1z"/></svg>
@@ -61,6 +61,10 @@
     <button class="nav-btn" data-view="budget" onclick="event.stopPropagation();Router.go('budget')" title="Budget & Presets">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12M6 9h12M6 14l8.5 7M6 14h3.5a4.5 4.5 0 000-10"/></svg>
       <span class="sb-label">Budget</span>
+    </button>
+    <button class="nav-btn" data-view="goals" onclick="event.stopPropagation();Router.go('goals')" title="Goals & Savings Challenges">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+      <span class="sb-label">Goals</span>
     </button>
     <button class="nav-btn" data-view="analytics" onclick="event.stopPropagation();Router.go('analytics')" title="Analytics">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
@@ -222,6 +226,9 @@
         </div>
         <div class="an-items" id="dash-an-items"></div>
       </div>
+
+      <!-- Compact Active Goal / Challenge Strip (hidden automatically when none active) -->
+      <div id="dash-goals-strip" style="display:none"></div>
 
       <!-- Row 4: Asymmetric Bento Grid (Left 62%: Spend Curve + [Recent | Donut] | Right 38%: Budget Pace) -->
       <div class="bento-grid" id="dash-bento-wrap">
@@ -512,6 +519,43 @@
         <div class="loan-grid" id="acc-rds"></div>
       </div>
     </section>
+
+    <!-- ==================== VIEW 6: GOALS & CHALLENGES (v1.59) ==================== -->
+    <section class="view" id="view-goals">
+      <div class="goals-hero">
+        <div>
+          <div class="goals-hero-k">Savings Goals &amp; Challenges</div>
+          <div class="goals-hero-t">Turn small habits into real savings.</div>
+          <div class="goals-hero-s">Tick days virtually with zero ledger clutter, then settle into your Savings Account, Emergency Fund, or Gullak in 1 tap.</div>
+        </div>
+        <div class="goals-hero-btns">
+          <button type="button" class="btn btn-gold" onclick="GoalsUI.openGoalModal()">+ New Custom Goal</button>
+        </div>
+      </div>
+
+      <div class="goals-kpi-row" id="goals-kpis"></div>
+
+      <div class="card" id="goals-active-card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">Active Goals &amp; Challenges</div>
+            <div class="card-sub" id="goals-active-sub">Track progress, tick days, or settle pending batches anytime</div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="GoalsUI.openGoalModal()">+ Custom Goal</button>
+        </div>
+        <div class="goals-grid" id="goals-active-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">Ready-to-Start Challenges</div>
+            <div class="card-sub">Pick an achievable challenge — customize where the money goes anytime</div>
+          </div>
+        </div>
+        <div class="g-preset-grid" id="goals-presets"></div>
+      </div>
+    </section>
   </main>
   </div>
 <!-- ==================== MOBILE FINTECH BOTTOM BAR (Center FAB) ==================== -->
@@ -548,6 +592,10 @@
 <div class="sheet" id="mobSheet">
   <div class="sheet-handle"></div>
   <div class="sheet-grid">
+    <button class="sheet-tile" data-view="goals" onclick="UI.toggleSheet(false);Router.go('goals')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+      <span>Goals</span>
+    </button>
     <button class="sheet-tile" data-view="analytics" onclick="UI.toggleSheet(false);Router.go('analytics')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
       <span>Analytics</span>
@@ -884,7 +932,7 @@
           <div class="about-hero">
             <svg class="logo-mark" viewBox="0 0 64 64" width="44" height="44" xmlns="http://www.w3.org/2000/svg"><rect class="lm-bg" width="64" height="64" rx="16"/><path class="lm-shield" d="M32 10l18 6.5v14.8c0 11.4-7.6 19.3-18 22.7-10.4-3.4-18-11.3-18-22.7V16.5L32 10z" fill="none" stroke="#e0ab4f" stroke-width="3" stroke-linejoin="round"/><path d="M23 23h18M23 29.5h18M23 36l12.5 10.5M23 36h5.5a6.5 6.5 0 000-13" fill="none" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <div>
-              <div style="font-size:1.08rem;font-weight:800;letter-spacing:-.02em">PaisaPal <span class="tag t-ok" id="ab-ver" style="margin-left:6px;vertical-align:middle">v1.58</span></div>
+              <div style="font-size:1.08rem;font-weight:800;letter-spacing:-.02em">PaisaPal <span class="tag t-ok" id="ab-ver" style="margin-left:6px;vertical-align:middle">v1.59</span></div>
               <div class="card-sub" style="margin-top:2px">Private Indian Personal Finance OS (&thinsp;&#8377; INR&thinsp;)</div>
             </div>
           </div>
@@ -1438,6 +1486,97 @@
   </div>
 </div>
 
+<!-- 12d. Create / Edit Goal or Challenge Modal (v1.59) -->
+<div class="ov" id="m-goal" onclick="if(event.target===this)Modals.close('m-goal')">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:500px">
+    <div class="m-hdr">
+      <div><h3 id="mg-title">New Financial Goal</h3><p id="mg-sub">Track in Virtual Jar mode &amp; settle into any account whenever ready.</p></div>
+      <button class="m-x" aria-label="Close" onclick="Modals.close('m-goal')">&times;</button>
+    </div>
+    <div class="m-body">
+      <input type="hidden" id="mg-id">
+      <input type="hidden" id="mg-preset">
+      <div class="fg"><label>Goal / Challenge Name</label><input type="text" id="mg-name" placeholder="e.g. Emergency Fund Top-Up, Goa Trip, Laptop" maxlength="60"></div>
+      <div class="frow">
+        <div class="fg"><label>Goal Type</label>
+          <select id="mg-kind">
+            <option value="wealth">Wealth Goal (Counts in Savings %)</option>
+            <option value="reserve">Planned Reserve (Trip / Gadget / Service)</option>
+          </select>
+        </div>
+        <div class="fg"><label>Target Amount (₹)</label><input type="number" id="mg-target" min="1" step="1" placeholder="10000" oninput="GoalsUI.previewGoalPlan()"></div>
+      </div>
+      <div class="frow">
+        <div class="fg"><label>Already Saved Before App (₹)</label><input type="number" id="mg-start" min="0" step="1" value="0" oninput="GoalsUI.previewGoalPlan()"></div>
+        <div class="fg"><label>Target Date (optional)</label><input type="date" id="mg-due" oninput="GoalsUI.previewGoalPlan()"></div>
+      </div>
+      <div class="frow">
+        <div class="fg"><label>Usually Save From</label><select id="mg-from"></select></div>
+        <div class="fg"><label>Where Money Goes</label><select id="mg-to"></select></div>
+      </div>
+      <div class="mg-plan-box" id="mg-plan-preview" style="display:none"></div>
+    </div>
+    <div class="m-foot">
+      <button type="button" class="btn btn-danger" id="mg-del-btn" style="display:none;margin-right:auto" onclick="GoalsUI.deleteGoal()">Delete</button>
+      <button type="button" class="btn btn-ghost" onclick="Modals.close('m-goal')">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="GoalsUI.saveGoal()">Save Goal</button>
+    </div>
+  </div>
+</div>
+
+<!-- 12e. Interactive Challenge Grid Modal (v1.59) -->
+<div class="ov" id="m-goal-grid" onclick="if(event.target===this)Modals.close('m-goal-grid')">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:720px">
+    <div class="m-hdr">
+      <div><h3 id="gg-title">Challenge Progress</h3><p id="gg-sub">Tap any box to mark saved — settle pending batches in 1 tap.</p></div>
+      <button class="m-x" aria-label="Close" onclick="Modals.close('m-goal-grid')">&times;</button>
+    </div>
+    <div class="m-body">
+      <div class="gg-head-stats" id="gg-stats"></div>
+      <div class="gg-milestones" id="gg-milestones"></div>
+      <div class="gg-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="gg-tick-btn" onclick="GoalsUI.tickNext()">+ Mark Next Saved</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="gg-settle-btn" onclick="GoalsUI.openSettle()">Settle Pending</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="GoalsUI.openEditCurrent()">Edit Settings</button>
+      </div>
+      <div class="gg-grid" id="gg-grid"></div>
+      <div class="gg-legend">
+        <span><i class="lg-dot done"></i>Saved</span>
+        <span><i class="lg-dot next"></i>Up Next</span>
+        <span><i class="lg-dot todo"></i>Remaining</span>
+      </div>
+    </div>
+    <div class="m-foot">
+      <button type="button" class="btn btn-ghost" onclick="Modals.close('m-goal-grid')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- 12f. Settle Pending Batch / Direct Goal Deposit Modal (v1.59) -->
+<div class="ov" id="m-goal-settle" onclick="if(event.target===this)Modals.close('m-goal-settle')">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:440px">
+    <div class="m-hdr">
+      <div><h3 id="gs-title">Log Goal Deposit</h3><p id="gs-sub">Records 1 clean Savings entry — keeps bank balances exact.</p></div>
+      <button class="m-x" aria-label="Close" onclick="Modals.close('m-goal-settle')">&times;</button>
+    </div>
+    <div class="m-body">
+      <input type="hidden" id="gs-id">
+      <div class="fg"><label>Amount to Settle / Deposit (₹)</label><input type="number" id="gs-amt" min="1" step="0.01"></div>
+      <div class="frow">
+        <div class="fg"><label>Date</label><input type="date" id="gs-date"></div>
+        <div class="fg"><label>From Account</label><select id="gs-from"></select></div>
+      </div>
+      <div class="fg"><label>Destination</label><select id="gs-to"></select></div>
+      <div class="fg"><label>Note (optional)</label><input type="text" id="gs-note" placeholder="e.g. Week 1–4 batch transfer"></div>
+      <div class="gs-hint" id="gs-hint"></div>
+    </div>
+    <div class="m-foot">
+      <button type="button" class="btn btn-ghost" onclick="Modals.close('m-goal-settle')">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="GoalsUI.confirmSettle()">Log 1 Clean Transfer</button>
+    </div>
+  </div>
+</div>
+
 <!-- 13. Luxury Minimal Google Sign-In Screen (v32 Web) -->
 <div class="auth-ov" id="auth-screen" role="dialog" aria-modal="true" aria-label="Sign in to PaisaPal">
   <div class="auth-card">
@@ -1468,11 +1607,11 @@
   </div>
 </div>
 
-<script src="app.js?v=1.58.1"></script>
+<script src="app.js?v=1.59.0"></script>
 <script>
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('./sw.js?v=1.58.1').catch(function() {});
+    navigator.serviceWorker.register('./sw.js?v=1.59.0').catch(function() {});
   });
 }
 </script>

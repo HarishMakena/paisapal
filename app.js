@@ -236,6 +236,7 @@ const Store = {
       rds: [
         { id:'RD1', name:'Postal RD', amount:10000, tenure:60, basePaid:12, via:'HDFC SB', to:'Postal SB' }
       ],
+      goals: [],
       customSubs: {},
       transactions: [],
       settings: { defaultSalaryDay:7, cycleOverrides:{}, monthlyBudgetCap:0, cfMode:'categories', cfTargets:['Shopping'], theme:'light', privacy:false, sbCollapsed:false }
@@ -251,6 +252,7 @@ const Store = {
       events: [],
       loans: [],
       rds: [],
+      goals: [],
       customSubs: {},
       transactions: [],
       ignoredGmailIds: [],
@@ -298,6 +300,7 @@ const Store = {
     if (!Array.isArray(this.data.events)) this.data.events = [];
     if (!Array.isArray(this.data.loans)) this.data.loans = [];
     if (!Array.isArray(this.data.rds)) this.data.rds = [];
+    if (!Array.isArray(this.data.goals)) this.data.goals = [];
     if (!Array.isArray(this.data.transactions)) this.data.transactions = [];
     if (!Array.isArray(this.data.ignoredGmailIds)) this.data.ignoredGmailIds = [];
     if (!Array.isArray(this.data.pendingGmail)) this.data.pendingGmail = [];
@@ -1259,7 +1262,7 @@ const Router = {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     el('view-' + view).classList.add('active');
     document.querySelectorAll('.nav-btn[data-view], .mob-nav-btn[data-view], .sheet-tile[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-    if (el('mobMoreBtn')) el('mobMoreBtn').classList.toggle('active', ['analytics','accounts'].includes(view));
+    if (el('mobMoreBtn')) el('mobMoreBtn').classList.toggle('active', ['analytics','accounts','goals'].includes(view));
     if (view === 'dashboard') {
       el('pageTitle').innerHTML = `<span class="tb-brand"><svg class="logo-mark" viewBox="0 0 64 64" width="26" height="26" xmlns="http://www.w3.org/2000/svg"><rect class="lm-bg" width="64" height="64" rx="18"/><path class="lm-shield" d="M32 10l18 6.5v14.8c0 11.4-7.6 19.3-18 22.7-10.4-3.4-18-11.3-18-22.7V16.5L32 10z" fill="none" stroke="#e0ab4f" stroke-width="3.2" stroke-linejoin="round"/><path d="M23 23h18M23 29.5h18M23 36l12.5 10.5M23 36h5.5a6.5 6.5 0 000-13" fill="none" stroke="#f8fafc" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PaisaPal</span></span>`;
     } else {
@@ -1271,6 +1274,487 @@ const Router = {
     }
     UI.toggleMobile(false);
     const ms = el('mainScroll'); if (ms) ms.scrollTop = 0;
+    App.render();
+  }
+};
+
+/* ---------- 6b. FINANCIAL GOALS & SAVINGS CHALLENGES ENGINE (v1.59) ---------- */
+const GoalsEngine = {
+  PRESETS: [
+    {
+      id: 'daily_1_30',
+      name: '₹1 Daily Ladder',
+      badge: '30 Days',
+      unit: 'Day',
+      tag: 'Starter',
+      desc: 'Save ₹1 on Day 1, ₹2 on Day 2 … ₹30 on Day 30. Easy habit builder.',
+      isReserve: false,
+      makeItems: () => Array.from({ length: 30 }, (_, i) => i + 1)
+    },
+    {
+      id: 'chai_21_50',
+      name: '21-Day Chai / Impulse Saver',
+      badge: '21 Days',
+      unit: 'Day',
+      tag: 'Habit',
+      desc: 'Save ₹50 every day you skip coffee, snacks, or impulse delivery.',
+      isReserve: false,
+      makeItems: () => Array.from({ length: 21 }, () => 50)
+    },
+    {
+      id: 'flat_50_30',
+      name: '₹50 Daily Streak',
+      badge: '30 Days',
+      unit: 'Day',
+      tag: 'Consistent',
+      desc: 'Simple flat ₹50 every day for 30 days — zero mental math.',
+      isReserve: false,
+      makeItems: () => Array.from({ length: 30 }, () => 50)
+    },
+    {
+      id: 'rev_300_30',
+      name: 'Reverse Salary-First Ladder',
+      badge: '30 Days',
+      unit: 'Day',
+      tag: 'Smart',
+      desc: 'Save ₹300 on Day 1 when salary arrives, easing down to ₹10 on Day 30.',
+      isReserve: false,
+      makeItems: () => Array.from({ length: 30 }, (_, i) => (30 - i) * 10)
+    },
+    {
+      id: 'weekly_10_52',
+      name: '₹10 Weekly Step-Up',
+      badge: '52 Weeks',
+      unit: 'Wk',
+      tag: 'Classic',
+      desc: 'Week 1 = ₹10, Week 2 = ₹20 … Week 52 = ₹520. Quietly grows big.',
+      isReserve: false,
+      makeItems: () => Array.from({ length: 52 }, (_, i) => (i + 1) * 10)
+    },
+    {
+      id: 'grid_100_10',
+      name: '100-Box Envelope Grid',
+      badge: '100 Boxes',
+      unit: 'Box',
+      tag: 'Flexible',
+      desc: 'Pick any affordable box from ₹10 to ₹1,000 whenever you have spare cash.',
+      isReserve: false,
+      makeItems: () => Array.from({ length: 100 }, (_, i) => (i + 1) * 10)
+    },
+    {
+      id: 'daily_1_365',
+      name: '365-Day ₹1 Challenge',
+      badge: '365 Days',
+      unit: 'Day',
+      tag: 'Big Goal',
+      desc: 'The iconic ₹1 → ₹365 challenge. Batch settle monthly to keep ledger clean.',
+      isReserve: false,
+      makeItems: () => Array.from({ length: 365 }, (_, i) => i + 1)
+    },
+    {
+      id: 'weekly_50_52',
+      name: '₹50 Weekly Power-Up',
+      badge: '52 Weeks',
+      unit: 'Wk',
+      tag: 'Wealth',
+      desc: 'Week 1 = ₹50, Week 2 = ₹100 … Week 52 = ₹2,600 for major annual goals.',
+      isReserve: false,
+      makeItems: () => Array.from({ length: 52 }, (_, i) => (i + 1) * 50)
+    }
+  ],
+
+  list() {
+    return Array.isArray(Store.data && Store.data.goals) ? Store.data.goals : [];
+  },
+
+  byId(id) {
+    return this.list().find(g => g.id === id) || null;
+  },
+
+  settledFromLedger(goalId) {
+    const txns = (Store.data && Store.data.transactions) || [];
+    return txns
+      .filter(t => t.type === 'Savings' && t.goalId === goalId)
+      .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  },
+
+  calcStreak(doneSet, doneDates) {
+    if (!doneDates || !doneDates.length) return doneSet ? doneSet.size : 0;
+    const days = [...new Set(doneDates)].sort().reverse();
+    const td = DateUtil.today();
+    const yDt = new Date(td + 'T00:00:00Z');
+    yDt.setUTCDate(yDt.getUTCDate() - 1);
+    const dPrev = yDt.toISOString().slice(0, 10);
+    let streak = 0;
+    let cur = days[0] === td || (dPrev && days[0] === dPrev) ? days[0] : '';
+    if (!cur) return 0;
+    const daySet = new Set(days);
+    while (daySet.has(cur)) {
+      streak++;
+      const dt = new Date(cur + 'T00:00:00Z');
+      dt.setUTCDate(dt.getUTCDate() - 1);
+      cur = dt.toISOString().slice(0, 10);
+    }
+    return streak;
+  },
+
+  stats(g) {
+    const isCh = !!g.isChallenge && Array.isArray(g.items) && g.items.length > 0;
+    const items = isCh ? g.items : [];
+    const doneIdx = isCh && Array.isArray(g.doneIdx) ? g.doneIdx.filter(i => i >= 0 && i < items.length) : [];
+    const doneSet = new Set(doneIdx);
+    const tickedAmt = isCh ? doneIdx.reduce((s, i) => s + (Number(items[i]) || 0), 0) : 0;
+    const target = isCh
+      ? items.reduce((s, v) => s + (Number(v) || 0), 0)
+      : Math.max(0, Number(g.target) || 0);
+    const startAmt = Math.max(0, Number(g.startAmt) || 0);
+    const settledAmt = Math.round(this.settledFromLedger(g.id) * 100) / 100;
+    const pendingAmt = isCh ? Math.max(0, Math.round((tickedAmt - settledAmt) * 100) / 100) : 0;
+    const totalSaved = startAmt + (isCh ? Math.max(tickedAmt, settledAmt) : settledAmt);
+    const remaining = Math.max(0, target - totalSaved);
+    const pct = target > 0 ? Math.min(100, Math.round((totalSaved / target) * 100)) : 0;
+
+    let nextIdx = -1;
+    if (isCh) {
+      for (let i = 0; i < items.length; i++) {
+        if (!doneSet.has(i)) { nextIdx = i; break; }
+      }
+    }
+    const streak = isCh ? this.calcStreak(doneSet, Object.values(g.doneDates || {})) : 0;
+
+    let daysLeft = 0, suggestedDaily = 0, suggestedWeekly = 0, suggestedMonthly = 0;
+    if (g.dueDate && remaining > 0) {
+      const a = new Date(DateUtil.today() + 'T00:00:00Z').getTime();
+      const b = new Date(g.dueDate + 'T00:00:00Z').getTime();
+      daysLeft = Math.max(1, Math.round((b - a) / 86400000));
+      suggestedDaily = Math.ceil(remaining / daysLeft);
+      suggestedWeekly = Math.ceil(remaining / Math.max(1, daysLeft / 7));
+      suggestedMonthly = Math.ceil(remaining / Math.max(1, daysLeft / 30.4375));
+    }
+
+    return {
+      isCh, items, doneIdx, doneSet, doneCount: doneIdx.length, totalCount: items.length,
+      target, startAmt, tickedAmt, settledAmt, pendingAmt, totalSaved, remaining, pct,
+      nextIdx, nextAmt: nextIdx >= 0 ? items[nextIdx] : 0, streak,
+      daysLeft, suggestedDaily, suggestedWeekly, suggestedMonthly
+    };
+  },
+
+  ringSvg(pct, color = 'var(--accent)', size = 56, stroke = 5.5) {
+    const r = (size - stroke) / 2;
+    const c = 2 * Math.PI * r;
+    const off = c * (1 - Math.min(100, Math.max(0, pct)) / 100);
+    return `<svg class="g-ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="${stroke}"/>
+      <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"
+        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 ${size/2} ${size/2})"/>
+      <text x="50%" y="54%" text-anchor="middle" class="g-ring-txt">${pct}%</text>
+    </svg>`;
+  },
+
+  destLabel(toId) {
+    if (!toId || toId === 'EXTERNAL') return 'External (Gullak / MF)';
+    const acc = (Store.data.accounts || []).find(a => a.id === toId);
+    return acc ? acc.name : toId;
+  }
+};
+
+const GoalsUI = {
+  _gridGoalId: '',
+
+  _fillAccountSelects(fromSelId, toSelId, fromVal = '', toVal = '') {
+    const banks = (Store.data.accounts || []).filter(a => a.type !== 'cash' || true);
+    const fSel = el(fromSelId), tSel = el(toSelId);
+    if (fSel) {
+      fSel.innerHTML = banks.length
+        ? banks.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')
+        : '<option value="Cash">Cash</option>';
+      if (fromVal && [...fSel.options].some(o => o.value === fromVal)) fSel.value = fromVal;
+      else if (fSel.options.length) fSel.value = Store.primaryBank() || fSel.options[0].value;
+    }
+    if (tSel) {
+      const bankOpts = banks.map(a => `<option value="${esc(a.id)}">${esc(a.name)} (Tracked Account)</option>`).join('');
+      tSel.innerHTML = `<option value="EXTERNAL">External / Gullak / RD / Mutual Fund</option>${bankOpts}`;
+      if (toVal && [...tSel.options].some(o => o.value === toVal)) tSel.value = toVal;
+      else {
+        const emg = banks.find(a => /emerg|sav/i.test(a.name || a.id) && a.id !== (fSel ? fSel.value : ''));
+        tSel.value = emg ? emg.id : 'EXTERNAL';
+      }
+    }
+  },
+
+  startPreset(presetId) {
+    const p = GoalsEngine.PRESETS.find(x => x.id === presetId);
+    if (!p) return;
+    const items = p.makeItems();
+    const total = items.reduce((s, v) => s + v, 0);
+    const banks = Store.data.accounts || [];
+    const fromId = Store.primaryBank() || (banks[0] ? banks[0].id : 'Cash');
+    const destAcc = banks.find(a => /sav|emerg/i.test(a.name || a.id) && a.id !== fromId);
+    const g = {
+      id: 'G_' + Date.now(),
+      name: p.name,
+      presetId: p.id,
+      unit: p.unit,
+      isChallenge: true,
+      isReserve: !!p.isReserve,
+      items,
+      doneIdx: [],
+      doneDates: {},
+      target: total,
+      startAmt: 0,
+      dueDate: '',
+      fromAcc: fromId,
+      toAcc: destAcc ? destAcc.id : 'EXTERNAL',
+      createdAt: new Date().toISOString()
+    };
+    Store.data.goals.unshift(g);
+    Store.save();
+    UI.toast(`Started "${p.name}" (${UI.inr(total)})`, 'ok');
+    Views.goals();
+    this.openGrid(g.id);
+  },
+
+  openGoalModal(editId = '') {
+    const g = editId ? GoalsEngine.byId(editId) : null;
+    const isCh = !!(g && g.isChallenge);
+    el('mg-id').value = g ? g.id : '';
+    el('mg-preset').value = g ? (g.presetId || '') : '';
+    el('mg-title').textContent = g ? (isCh ? 'Edit Challenge Settings' : 'Edit Financial Goal') : 'New Financial Goal';
+    el('mg-sub').textContent = isCh
+      ? 'Update destination account, goal type, or delete this challenge.'
+      : 'Track progress toward any target — logs clean Savings deposits.';
+    el('mg-name').value = g ? g.name : '';
+    el('mg-kind').value = g && g.isReserve ? 'reserve' : 'wealth';
+    el('mg-target').value = g ? (g.target || 0) : '';
+    el('mg-target').disabled = isCh;
+    el('mg-start').value = g ? (g.startAmt || 0) : 0;
+    el('mg-due').value = g ? (g.dueDate || '') : '';
+    el('mg-del-btn').style.display = g ? 'inline-flex' : 'none';
+    this._fillAccountSelects('mg-from', 'mg-to', g ? g.fromAcc : '', g ? g.toAcc : '');
+    this.previewGoalPlan();
+    Modals.open('m-goal');
+  },
+
+  previewGoalPlan() {
+    const box = el('mg-plan-preview');
+    if (!box) return;
+    const target = Number(el('mg-target').value) || 0;
+    const start = Math.max(0, Number(el('mg-start').value) || 0);
+    const due = el('mg-due').value;
+    const rem = Math.max(0, target - start);
+    if (!target || !due || rem <= 0) { box.style.display = 'none'; return; }
+    const a = new Date(DateUtil.today() + 'T00:00:00Z').getTime();
+    const b = new Date(due + 'T00:00:00Z').getTime();
+    const days = Math.max(1, Math.round((b - a) / 86400000));
+    const dAmt = Math.ceil(rem / days);
+    const wAmt = Math.ceil(rem / Math.max(1, days / 7));
+    const mAmt = Math.ceil(rem / Math.max(1, days / 30.4375));
+    box.style.display = 'block';
+    box.innerHTML = `<strong>Plan to save ${UI.mask(UI.inr(rem))} in ${days} days:</strong>
+      <div class="mg-plan-pills">
+        <span>${UI.mask(UI.inr(dAmt))}/day</span>
+        <span>${UI.mask(UI.inr(wAmt))}/week</span>
+        <span>${UI.mask(UI.inr(mAmt))}/month</span>
+      </div>`;
+  },
+
+  saveGoal() {
+    const id = el('mg-id').value;
+    const name = (el('mg-name').value || '').trim();
+    const isReserve = el('mg-kind').value === 'reserve';
+    const target = Math.max(0, Number(el('mg-target').value) || 0);
+    const startAmt = Math.max(0, Number(el('mg-start').value) || 0);
+    const dueDate = el('mg-due').value || '';
+    const fromAcc = el('mg-from').value || Store.primaryBank() || 'Cash';
+    const toAcc = el('mg-to').value || 'EXTERNAL';
+
+    if (!name) { UI.toast('Please enter a goal name', 'err'); return; }
+    if (id) {
+      const g = GoalsEngine.byId(id);
+      if (!g) return;
+      g.name = name;
+      g.isReserve = isReserve;
+      if (!g.isChallenge && target > 0) g.target = target;
+      g.startAmt = startAmt;
+      g.dueDate = dueDate;
+      g.fromAcc = fromAcc;
+      g.toAcc = toAcc;
+      Store.save();
+      Modals.close('m-goal');
+      UI.toast('Goal updated', 'ok');
+      App.render();
+      if (this._gridGoalId === id && el('m-goal-grid').classList.contains('open')) this.renderGrid();
+      return;
+    }
+
+    if (target <= 0) { UI.toast('Enter a target amount greater than ₹0', 'err'); return; }
+    Store.data.goals.unshift({
+      id: 'G_' + Date.now(),
+      name,
+      presetId: '',
+      unit: 'Step',
+      isChallenge: false,
+      isReserve,
+      items: [],
+      doneIdx: [],
+      doneDates: {},
+      target,
+      startAmt,
+      dueDate,
+      fromAcc,
+      toAcc,
+      createdAt: new Date().toISOString()
+    });
+    Store.save();
+    Modals.close('m-goal');
+    UI.toast(`Created goal "${name}"`, 'ok');
+    App.render();
+  },
+
+  deleteGoal() {
+    const id = el('mg-id').value;
+    const g = GoalsEngine.byId(id);
+    if (!g) return;
+    if (!confirm(`Delete "${g.name}"?\n\nPast settled Savings transactions will remain safe in your ledger.`)) return;
+    Store.data.goals = Store.data.goals.filter(x => x.id !== id);
+    Store.save();
+    Modals.close('m-goal');
+    Modals.close('m-goal-grid');
+    UI.toast('Goal removed', 'ok');
+    App.render();
+  },
+
+  openGrid(goalId) {
+    this._gridGoalId = goalId;
+    this.renderGrid();
+    Modals.open('m-goal-grid');
+  },
+
+  openEditCurrent() {
+    if (!this._gridGoalId) return;
+    this.openGoalModal(this._gridGoalId);
+  },
+
+  toggleBox(goalId, idx) {
+    const g = GoalsEngine.byId(goalId);
+    if (!g || !g.isChallenge) return;
+    if (!Array.isArray(g.doneIdx)) g.doneIdx = [];
+    if (!g.doneDates) g.doneDates = {};
+    const pos = g.doneIdx.indexOf(idx);
+    if (pos >= 0) {
+      g.doneIdx.splice(pos, 1);
+      delete g.doneDates[idx];
+    } else {
+      g.doneIdx.push(idx);
+      g.doneDates[idx] = DateUtil.today();
+    }
+    const st = GoalsEngine.stats(g);
+    if (pos < 0 && st.pct === 100) UI.toast(`Goal Complete! ${g.name} reached ${UI.inr(st.target)}!`, 'ok');
+    else if (pos < 0) UI.toast(`Saved ${UI.inr(g.items[idx])} to virtual jar`, 'ok');
+    Store.save();
+    if (el('m-goal-grid').classList.contains('open') && this._gridGoalId === goalId) this.renderGrid();
+    App.render();
+  },
+
+  tickNext(goalId) {
+    const id = goalId || this._gridGoalId;
+    const g = GoalsEngine.byId(id);
+    if (!g) return;
+    const st = GoalsEngine.stats(g);
+    if (st.nextIdx < 0) { UI.toast('All steps already completed!', 'ok'); return; }
+    this.toggleBox(id, st.nextIdx);
+  },
+
+  renderGrid() {
+    const g = GoalsEngine.byId(this._gridGoalId);
+    if (!g) return;
+    const st = GoalsEngine.stats(g);
+    const col = g.isReserve ? 'var(--amber)' : 'var(--accent)';
+    el('gg-title').textContent = g.name;
+    el('gg-sub').textContent = `${g.isReserve ? 'Planned Reserve' : 'Wealth Goal'} · Destination: ${GoalsEngine.destLabel(g.toAcc)}`;
+    el('gg-stats').innerHTML = `
+      ${GoalsEngine.ringSvg(st.pct, col, 68, 6.5)}
+      <div class="gg-kpi-wrap">
+        <div><span>Saved (Virtual + Settled)</span><strong class="tnum">${UI.mask(UI.inr(st.totalSaved))}</strong></div>
+        <div><span>Target</span><strong class="tnum">${UI.mask(UI.inr(st.target))}</strong></div>
+        <div><span>Pending Transfer</span><strong class="tnum" style="color:${st.pendingAmt>0?'var(--amber)':'var(--emerald)'}">${UI.mask(UI.inr(st.pendingAmt))}</strong></div>
+        <div><span>Progress</span><strong>${st.doneCount}/${st.totalCount} ${esc(g.unit || 'Box')}</strong></div>
+      </div>`;
+    el('gg-milestones').innerHTML = [25, 50, 75, 100].map(m =>
+      `<span class="gg-ms ${st.pct >= m ? 'hit' : ''}">${m === 100 ? '100% Goal!' : m + '%'}</span>`
+    ).join('');
+    if (el('gg-tick-btn')) {
+      el('gg-tick-btn').disabled = st.nextIdx < 0;
+      el('gg-tick-btn').textContent = st.nextIdx >= 0 ? `+ Mark ${g.unit || 'Step'} ${st.nextIdx + 1} (${UI.inr(st.nextAmt)})` : 'All Steps Done!';
+    }
+    if (el('gg-settle-btn')) {
+      el('gg-settle-btn').textContent = st.pendingAmt > 0 ? `Settle ${UI.inr(st.pendingAmt)} Batch` : '+ Log Deposit';
+    }
+    const cls = st.totalCount > 120 ? 'dense' : '';
+    el('gg-grid').className = `gg-grid ${cls}`;
+    el('gg-grid').innerHTML = st.items.map((amt, i) => {
+      const done = st.doneSet.has(i);
+      const isNext = i === st.nextIdx;
+      return `<button type="button" class="gg-box ${done ? 'done' : isNext ? 'next' : ''}" onclick="GoalsUI.toggleBox(${escJs(g.id)},${i})" title="${esc(g.unit || 'Step')} ${i+1}: ${UI.inr(amt)}">
+        <span class="gg-bn">${i + 1}</span>
+        <span class="gg-ba tnum">₹${amt}</span>
+      </button>`;
+    }).join('');
+  },
+
+  openSettle(goalId) {
+    const id = goalId || this._gridGoalId;
+    const g = GoalsEngine.byId(id);
+    if (!g) return;
+    const st = GoalsEngine.stats(g);
+    el('gs-id').value = g.id;
+    el('gs-title').textContent = st.pendingAmt > 0 ? `Settle "${g.name}"` : `Deposit to "${g.name}"`;
+    el('gs-sub').textContent = st.pendingAmt > 0
+      ? 'Move the accumulated virtual jar total in 1 clean transaction.'
+      : 'Logs 1 clean Savings entry linked to this goal.';
+    el('gs-amt').value = st.pendingAmt > 0 ? st.pendingAmt : (st.remaining > 0 ? Math.min(st.remaining, st.suggestedMonthly || st.remaining) : 500);
+    el('gs-date').value = DateUtil.today();
+    el('gs-note').value = st.pendingAmt > 0 ? `${g.name} batch transfer (${st.doneCount}/${st.totalCount})` : `${g.name} deposit`;
+    this._fillAccountSelects('gs-from', 'gs-to', g.fromAcc, g.toAcc);
+    el('gs-hint').innerHTML = g.isReserve
+      ? `Tracked as <strong>Planned Reserve</strong> — does not inflate your Wealth Savings %.`
+      : `Tracked as <strong>Wealth Savings</strong> — boosts your Cycle Savings &amp; Savings Rate %.`;
+    Modals.open('m-goal-settle');
+  },
+
+  confirmSettle() {
+    const g = GoalsEngine.byId(el('gs-id').value);
+    if (!g) return;
+    const amt = Math.round((Number(el('gs-amt').value) || 0) * 100) / 100;
+    if (amt <= 0) { UI.toast('Enter a valid amount', 'err'); return; }
+    const dt = el('gs-date').value || DateUtil.today();
+    const via = el('gs-from').value || Store.primaryBank() || 'Cash';
+    const toRaw = el('gs-to').value || 'EXTERNAL';
+    const to = toRaw === 'EXTERNAL' ? '' : toRaw;
+    if (to && to === via) { UI.toast('Pick a different destination account (or External)', 'err'); return; }
+    const note = (el('gs-note').value || '').trim() || g.name;
+
+    Store.data.transactions.push({
+      id: 'T' + Date.now() + Math.floor(Math.random() * 999),
+      ts: Date.now(),
+      date: dt,
+      type: 'Savings',
+      category: g.isReserve ? 'Reserve' : 'Savings & Investments',
+      subCategory: g.name,
+      via,
+      to,
+      amount: amt,
+      note,
+      isReserve: !!g.isReserve,
+      goalId: g.id
+    });
+    g.fromAcc = via;
+    g.toAcc = toRaw;
+    Store.save();
+    Modals.close('m-goal-settle');
+    UI.toast(`Logged ${UI.inr(amt)} toward "${g.name}"`, 'ok');
+    if (el('m-goal-grid').classList.contains('open') && this._gridGoalId === g.id) this.renderGrid();
     App.render();
   }
 };
@@ -1651,6 +2135,117 @@ const Views = {
         plugins:{ legend:{display:false} }
       }
     });
+
+    this.renderDashGoalsStrip();
+  },
+
+  renderDashGoalsStrip() {
+    const box = el('dash-goals-strip');
+    if (!box) return;
+    const list = GoalsEngine.list();
+    if (!list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    const active = list.find(g => GoalsEngine.stats(g).pct < 100) || list[0];
+    const st = GoalsEngine.stats(active);
+    const col = active.isReserve ? 'var(--amber)' : 'var(--accent)';
+    box.style.display = 'block';
+    box.innerHTML = `<div class="dgs-card" onclick="Router.go('goals')">
+      <div class="dgs-l">
+        ${GoalsEngine.ringSvg(st.pct, col, 44, 4.5)}
+        <div class="dgs-info">
+          <div class="dgs-k">Active ${active.isChallenge ? 'Challenge' : 'Goal'}${st.streak > 0 ? ` · ${st.streak}d streak` : ''}</div>
+          <div class="dgs-t">${esc(active.name)} <span class="dgs-sub tnum">${UI.mask(UI.inr(st.totalSaved))} / ${UI.mask(UI.inr(st.target))}</span></div>
+        </div>
+      </div>
+      <div class="dgs-r" onclick="event.stopPropagation()">
+        ${st.isCh && st.nextIdx >= 0 ? `<button type="button" class="btn btn-primary btn-xs" onclick="GoalsUI.tickNext(${escJs(active.id)})">+ ${UI.inr(st.nextAmt)}</button>` : ''}
+        ${st.pendingAmt > 0 ? `<button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openSettle(${escJs(active.id)})">Settle ${UI.inr(st.pendingAmt)}</button>` : `<button type="button" class="btn btn-ghost btn-xs" onclick="Router.go('goals')">Open</button>`}
+      </div>
+    </div>`;
+  },
+
+  goals() {
+    const list = GoalsEngine.list();
+    const kpiBox = el('goals-kpis');
+    const gridBox = el('goals-active-grid');
+    const activeCard = el('goals-active-card');
+    const presetBox = el('goals-presets');
+
+    let totSaved = 0, totPending = 0, bestStreak = 0;
+    list.forEach(g => {
+      const st = GoalsEngine.stats(g);
+      totSaved += st.totalSaved;
+      totPending += st.pendingAmt;
+      if (st.streak > bestStreak) bestStreak = st.streak;
+    });
+
+    if (kpiBox) {
+      kpiBox.innerHTML = `
+        <div class="g-kpi"><span>Total Saved</span><strong class="tnum" style="color:var(--accent)">${UI.mask(UI.inr(totSaved))}</strong></div>
+        <div class="g-kpi"><span>Active Goals</span><strong class="tnum">${list.length}</strong></div>
+        <div class="g-kpi"><span>Pending to Transfer</span><strong class="tnum" style="color:${totPending>0?'var(--amber)':'var(--emerald)'}">${UI.mask(UI.inr(totPending))}</strong></div>
+        <div class="g-kpi"><span>Best Streak</span><strong class="tnum">${bestStreak} ${bestStreak===1?'day':'days'}</strong></div>`;
+    }
+
+    if (activeCard) activeCard.style.display = list.length ? 'block' : 'none';
+    if (gridBox && list.length) {
+      gridBox.innerHTML = list.map(g => {
+        const st = GoalsEngine.stats(g);
+        const col = g.isReserve ? 'var(--amber)' : 'var(--accent)';
+        const destTxt = GoalsEngine.destLabel(g.toAcc);
+        const rateTxt = !st.isCh && st.suggestedMonthly > 0
+          ? `<div class="gc-plan">Need ${UI.mask(UI.inr(st.suggestedMonthly))}/mo · ${st.daysLeft}d left</div>`
+          : '';
+        return `<div class="goal-card ${st.pct >= 100 ? 'done' : ''}">
+          <div class="gc-top">
+            ${GoalsEngine.ringSvg(st.pct, col, 58, 5.5)}
+            <div class="gc-head">
+              <div class="gc-badges">
+                <span class="gc-tag ${g.isReserve ? 'res' : 'wl'}">${g.isReserve ? 'Reserve' : 'Wealth'}</span>
+                ${st.isCh ? `<span class="gc-tag ch">${st.doneCount}/${st.totalCount} ${esc(g.unit || 'Box')}</span>` : ''}
+                ${st.streak > 0 ? `<span class="gc-tag sk">${st.streak}d streak</span>` : ''}
+              </div>
+              <div class="gc-name">${esc(g.name)}</div>
+              <div class="gc-dest">&rarr; ${esc(destTxt)}</div>
+            </div>
+          </div>
+          <div class="gc-nums">
+            <div><span>Saved</span><strong class="tnum">${UI.mask(UI.inr(st.totalSaved))}</strong></div>
+            <div><span>Target</span><strong class="tnum">${UI.mask(UI.inr(st.target))}</strong></div>
+            <div><span>${st.pendingAmt > 0 ? 'Pending' : 'Remaining'}</span><strong class="tnum" style="color:${st.pendingAmt>0?'var(--amber)':'var(--text)'}">${UI.mask(UI.inr(st.pendingAmt > 0 ? st.pendingAmt : st.remaining))}</strong></div>
+          </div>
+          ${rateTxt}
+          <div class="gc-actions">
+            ${st.isCh
+              ? `<button type="button" class="btn btn-primary btn-xs" ${st.nextIdx<0?'disabled':''} onclick="GoalsUI.tickNext(${escJs(g.id)})">${st.nextIdx>=0?'+ '+UI.inr(st.nextAmt):'Done!'}</button>
+                 <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openGrid(${escJs(g.id)})">Grid</button>
+                 <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openSettle(${escJs(g.id)})">${st.pendingAmt>0?'Settle '+UI.inr(st.pendingAmt):'Deposit'}</button>`
+              : `<button type="button" class="btn btn-primary btn-xs" onclick="GoalsUI.openSettle(${escJs(g.id)})">+ Deposit</button>
+                 <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openGoalModal(${escJs(g.id)})">Edit</button>`}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    if (presetBox) {
+      const startedIds = new Set(list.map(g => g.presetId).filter(Boolean));
+      presetBox.innerHTML = GoalsEngine.PRESETS.map(p => {
+        const items = p.makeItems();
+        const total = items.reduce((s, v) => s + v, 0);
+        const already = startedIds.has(p.id);
+        return `<div class="gp-card">
+          <div class="gp-top">
+            <span class="gp-tag">${esc(p.tag)}</span>
+            <span class="gp-dur">${esc(p.badge)}</span>
+          </div>
+          <div class="gp-name">${esc(p.name)}</div>
+          <div class="gp-desc">${esc(p.desc)}</div>
+          <div class="gp-foot">
+            <div><span class="gp-tl">Total Goal</span><strong class="gp-amt tnum">${UI.inr(total)}</strong></div>
+            <button type="button" class="btn ${already ? 'btn-ghost' : 'btn-primary'} btn-xs" onclick="GoalsUI.startPreset(${escJs(p.id)})">${already ? 'Start Again' : 'Start'}</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
   },
 
   transactions() {
@@ -2922,7 +3517,7 @@ const Modals = {
     if (tab === 'about') this.populateAbout();
   },
   populateAbout() {
-    if (el('ab-ver')) el('ab-ver').textContent = 'v' + (App.APP_BUILD_VER || '1.58');
+    if (el('ab-ver')) el('ab-ver').textContent = 'v' + (App.APP_BUILD_VER || '1.59');
     if (el('ab-storage')) el('ab-storage').textContent = (typeof WebAuth !== 'undefined' && WebAuth.isCloud()) ? 'Google Drive (PaisaPal_Database)' : (IS_GAS ? 'Google Drive (Apps Script)' : 'Local Demo');
     if (el('ab-acc')) el('ab-acc').textContent = Store.userEmail || 'Not signed in';
     if (el('ab-gmail')) el('ab-gmail').textContent = (typeof CloudAPI !== 'undefined' && CloudAPI.hasGmailScope && CloudAPI.hasGmailScope()) ? 'Authorized' : 'Not connected';
@@ -6833,7 +7428,7 @@ const App = {
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '1.58',
+  APP_BUILD_VER: '1.59',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })

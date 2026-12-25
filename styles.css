@@ -1259,3 +1259,103 @@ body[data-mode="simple"] .adv-only{display:none!important}
   .tb-lock-pill{padding:5px}
 }
 @media(max-width:480px){.ico-grid{grid-template-columns:repeat(6,1fr)}}
+
+
+/* ==========================================================================
+   FINANCIAL GOALS & SAVINGS CHALLENGES (v1.59)
+   ========================================================================== */
+.btn-gold{background:#e0ab4f;color:#11231c;border:1px solid #d49a38;font-weight:700}
+.btn-gold:hover{background:#eab860;border-color:#c88d2c}
+
+.goals-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;background:var(--hero-grad);color:#f8fafc;border-radius:16px;padding:22px 24px;margin-bottom:14px;box-shadow:var(--shadow-sm)}
+.goals-hero-k{font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#e0ab4f}
+.goals-hero-t{font-size:1.32rem;font-weight:800;margin-top:4px;letter-spacing:-.015em}
+.goals-hero-s{font-size:.82rem;color:rgba(248,250,252,.78);margin-top:5px;max-width:560px;line-height:1.45}
+.goals-hero-btns{flex-shrink:0}
+
+.goals-kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.g-kpi{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:13px 15px;box-shadow:var(--shadow-xs)}
+.g-kpi span{display:block;font-size:.69rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.g-kpi strong{display:block;font-size:1.18rem;font-weight:800;color:var(--text);margin-top:4px}
+
+.goals-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.goal-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:15px;display:flex;flex-direction:column;gap:11px;transition:transform .16s ease,border-color .16s ease}
+.goal-card:hover{border-color:var(--border-strong);transform:translateY(-1px)}
+.goal-card.done{border-color:var(--emerald-border);background:var(--emerald-soft)}
+.gc-top{display:flex;align-items:center;gap:12px}
+.g-ring{flex-shrink:0}
+.g-ring-txt{font-size:11px;font-weight:800;fill:var(--text);font-variant-numeric:tabular-nums}
+.gc-head{min-width:0;flex:1}
+.gc-badges{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:4px}
+.gc-tag{font-size:.64rem;font-weight:700;padding:2px 7px;border-radius:999px;letter-spacing:.02em}
+.gc-tag.wl{background:var(--accent-soft);color:var(--accent)}
+.gc-tag.res{background:var(--amber-soft);color:var(--amber)}
+.gc-tag.ch{background:var(--sky-soft);color:var(--sky)}
+.gc-tag.sk{background:var(--gold-soft);color:var(--gold)}
+.gc-name{font-size:.96rem;font-weight:750;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-dest{font-size:.72rem;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:9px 10px;background:var(--card);border:1px solid var(--border);border-radius:10px}
+.gc-nums span{display:block;font-size:.64rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.gc-nums strong{display:block;font-size:.86rem;font-weight:800;color:var(--text);margin-top:2px}
+.gc-plan{font-size:.73rem;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:6px 10px}
+.gc-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+
+.g-preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:11px}
+.gp-card{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:8px;transition:border-color .16s ease,box-shadow .16s ease}
+.gp-card:hover{border-color:var(--gold-border);box-shadow:var(--shadow-xs)}
+.gp-top{display:flex;justify-content:space-between;align-items:center}
+.gp-tag{font-size:.63rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 8px;border-radius:999px;background:var(--gold-soft);color:var(--gold);border:1px solid var(--gold-border)}
+.gp-dur{font-size:.69rem;font-weight:600;color:var(--muted)}
+.gp-name{font-size:.93rem;font-weight:750;color:var(--text)}
+.gp-desc{font-size:.75rem;color:var(--muted);line-height:1.42;flex:1}
+.gp-foot{display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px dashed var(--border);margin-top:2px}
+.gp-tl{display:block;font-size:.62rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+.gp-amt{font-size:.95rem;font-weight:800;color:var(--accent)}
+
+/* Compact Active Goal Strip on Dashboard */
+.dgs-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:12px;padding:10px 14px;margin-bottom:14px;cursor:pointer;box-shadow:var(--shadow-xs);transition:border-color .15s ease}
+.dgs-card:hover{border-color:var(--border-strong);border-left-color:var(--accent)}
+.dgs-l{display:flex;align-items:center;gap:11px;min-width:0}
+.dgs-info{min-width:0}
+.dgs-k{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
+.dgs-t{font-size:.88rem;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dgs-sub{font-size:.78rem;font-weight:600;color:var(--muted);margin-left:6px}
+.dgs-r{display:flex;align-items:center;gap:6px;flex-shrink:0}
+
+/* Interactive Challenge Grid Modal */
+.gg-head-stats{display:flex;align-items:center;gap:16px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 15px;margin-bottom:12px}
+.gg-kpi-wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;flex:1}
+.gg-kpi-wrap span{display:block;font-size:.65rem;color:var(--muted);font-weight:600;text-transform:uppercase}
+.gg-kpi-wrap strong{display:block;font-size:.94rem;font-weight:800;color:var(--text);margin-top:2px}
+.gg-milestones{display:flex;gap:6px;margin-bottom:11px;flex-wrap:wrap}
+.gg-ms{font-size:.68rem;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--muted)}
+.gg-ms.hit{background:var(--emerald-soft);border-color:var(--emerald-border);color:var(--emerald)}
+.gg-actions{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.gg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;max-height:330px;overflow-y:auto;padding:4px 2px}
+.gg-grid.dense{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:4px}
+.gg-box{border:1px solid var(--border);background:var(--card);border-radius:9px;padding:7px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;transition:transform .1s ease,background .12s ease,border-color .12s ease}
+.gg-box:hover{border-color:var(--accent);transform:translateY(-1px)}
+.gg-box.next{border:1.5px solid var(--gold);background:var(--gold-soft)}
+.gg-box.done{background:var(--accent);border-color:var(--accent);color:#ffffff}
+.gg-bn{font-size:.58rem;font-weight:700;opacity:.7;line-height:1}
+.gg-ba{font-size:.72rem;font-weight:800;line-height:1.15}
+.gg-box.done .gg-bn,.gg-box.done .gg-ba{color:#fff}
+.gg-legend{display:flex;gap:14px;justify-content:center;font-size:.7rem;color:var(--muted);margin-top:10px}
+.lg-dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.lg-dot.done{background:var(--accent)}
+.lg-dot.next{background:var(--gold-soft);border:1.5px solid var(--gold)}
+.lg-dot.todo{background:var(--card);border:1px solid var(--border)}
+
+.mg-plan-box{background:var(--accent-soft);border:1px solid var(--accent-ring);border-radius:10px;padding:10px 12px;font-size:.78rem;color:var(--accent);margin-top:4px}
+.mg-plan-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.mg-plan-pills span{background:var(--card);border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-weight:700;font-size:.74rem;color:var(--text)}
+.gs-hint{font-size:.74rem;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:8px 11px;line-height:1.4}
+
+@media(max-width:760px){
+  .goals-hero{flex-direction:column;align-items:flex-start;padding:18px}
+  .goals-kpi-row{grid-template-columns:repeat(2,1fr)}
+  .gg-head-stats{flex-direction:column;align-items:flex-start}
+  .gg-kpi-wrap{grid-template-columns:repeat(2,1fr);width:100%}
+  .dgs-card{flex-direction:column;align-items:flex-start}
+  .dgs-r{width:100%;justify-content:flex-end}
+}
