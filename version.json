@@ -1,4 +1,4 @@
 {
-  "version": "2.0",
-  "note": "Fix Edit Transaction, Split & Gmail Review subcategory dropdowns, sync spent totals to Budget page, and fix settled Dues matching"
+  "version": "52",
+  "note": "Budget-only subcategories + Others suggestions & Note field in Review Inbox, 3-way Savings/Investment vs Reserve-as-Expense math, and polished subcategory suggestions in Budget modal"
 }

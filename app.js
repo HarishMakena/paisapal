@@ -162,7 +162,10 @@ const BASE_SUBS = {
   Entertainment: ['Movies','OTT','Outing','Travel'],
   'Festivals & Birthdays': ['Diwali','Sankranti','Birthday Gift','Celebration'],
   'Loans & EMIs': [],
-  Savings: ['Postal RD','Emergency Fund','Mutual Fund','Gold'],
+  Home: ['Maintenance','Maid / Cook','Society Fee','Repairs','Water'],
+  Savings: ['Postal RD','Emergency Fund','Mutual Fund','Gold','FD'],
+  Investments: ['SIP / Mutual Fund','PPF','SSY (Sukanya)','APY','NPS','Stocks','Gold / SGB'],
+  Reserve: ['Mobile Reserve','Bike Maintenance Reserve','Car Maintenance Reserve','Annual Service','Medical Buffer','Emergency Repair'],
   Transfer: ['Account Transfer','CC Bill Settlement']
 };
 
@@ -564,6 +567,24 @@ const Ledger = {
     const { start, end } = this.cycle(Store.year, Store.month);
     return { paidMonths, remMonths, deposited, target: rd.tenure * rd.amount, paidThisCycle: linked.some(t => t.date >= start && t.date <= end) };
   },
+  /**
+   * 3-Way Savings Classification (v52):
+   * - Savings & Investments (isReserve === false) -> Wealth Savings (counts in Savings KPI & Savings Rate)
+   * - Reserve (isReserve === true, Reserve RDs, or Reserve budget category) -> Planned Expense (counts in Expenses, NOT Wealth Savings)
+   */
+  isReserveTxn(t) {
+    if (!t || t.type !== 'Savings') return false;
+    if (t.isReserve) return true;
+    const catN = String(t.category || '').trim().toLowerCase();
+    if (catN === 'reserve') return true;
+    if (Store.data && Array.isArray(Store.data.budgets) && Store.data.budgets.some(b => b.isSavings && b.isReserve && String(b.category || '').trim().toLowerCase() === catN)) return true;
+    if (Store.data && Array.isArray(Store.data.rds)) {
+      const subN = String(t.subCategory || '').trim().toLowerCase();
+      const hitRD = Store.data.rds.find(r => (t.rdId && t.rdId === r.id) || (subN && subN === String(r.name || '').trim().toLowerCase()));
+      if (hitRD && hitRD.isReserve) return true;
+    }
+    return false;
+  },
   festivalMonthly() { return Math.round(Store.data.events.reduce((s, e) => s + (Number(e.amount) || 0), 0) / 12); },
   /**
    * Resolves a card/loan dueDay inside the selected salary cycle window
@@ -715,6 +736,7 @@ const Ledger = {
         autoAmt,
         isPreset: !!opts.isPreset,
         isSavings: !!opts.isSavings,
+        isReserve: !!opts.isReserve,
         system: true,
         sysKey,
         isCustomized: Object.keys(meta).length > 0,
@@ -742,21 +764,30 @@ const Ledger = {
         { isPreset: true, isSavings: true, isReserve: true });
     }
 
-    // Surface non-RD Savings (APY, SSA, PPF, SIP, Transfer splits) so they appear in Budget clearly!
+    // Surface non-RD Savings (wealth) & non-RD Reserves (expense) separately, skipping user-created isSavings budgets!
+    const customSavNames = new Set(Store.data.budgets.filter(b => b.isSavings).map(b => String(b.category || '').trim().toLowerCase()));
     const cycSavTx = this.cycleTxns(y, m).filter(t => t.type === 'Savings');
-    const otherSavMap = {};
+    const otherSavMap = {}, resOtherMap = {};
     cycSavTx.forEach(t => {
-      const hitRD = Store.data.rds.find(r => (t.rdId && t.rdId === r.id) || (t.subCategory && t.subCategory.toLowerCase() === (r.name || '').toLowerCase()));
+      if (customSavNames.has(String(t.category || '').trim().toLowerCase())) return;
+      const hitRD = Store.data.rds.find(r => (t.rdId && t.rdId === r.id) || (t.subCategory && t.subCategory.trim().toLowerCase() === String(r.name || '').trim().toLowerCase()));
       if (!hitRD) {
-        const lbl = (t.subCategory || 'Other Savings').trim();
-        otherSavMap[lbl] = (otherSavMap[lbl] || 0) + (Number(t.amount) || 0);
+        const lbl = (t.subCategory || (this.isReserveTxn(t) ? 'Other Reserve' : 'Other Savings')).trim();
+        if (this.isReserveTxn(t)) resOtherMap[lbl] = (resOtherMap[lbl] || 0) + (Number(t.amount) || 0);
+        else otherSavMap[lbl] = (otherSavMap[lbl] || 0) + (Number(t.amount) || 0);
       }
     });
     const otherSavEntries = Object.entries(otherSavMap).filter(([, v]) => v > 0);
     if (otherSavEntries.length) {
       makeSysRow('other_sav', 'Savings & Investments', 'Need', 'reset',
         otherSavEntries.map(([name, amount]) => ({ name, amount: Math.round(amount) })),
-        { isPreset: false, isSavings: true });
+        { isPreset: false, isSavings: true, isReserve: false });
+    }
+    const resOtherEntries = Object.entries(resOtherMap).filter(([, v]) => v > 0);
+    if (resOtherEntries.length) {
+      makeSysRow('res_other', 'Reserves', 'Need', 'rollover',
+        resOtherEntries.map(([name, amount]) => ({ name, amount: Math.round(amount) })),
+        { isPreset: false, isSavings: true, isReserve: true });
     }
 
     // Group annual sinking funds properly by kind — Insurance NEVER shows under Festivals!
@@ -818,9 +849,10 @@ const Analytics = {
   inspect(y, m) {
     const tx = Ledger.cycleTxns(y, m);
     const inc = tx.filter(t => t.type === 'Income').reduce((s, t) => s + t.amount, 0);
-    const sav = tx.filter(t => t.type === 'Savings' && !t.isReserve).reduce((s, t) => s + t.amount, 0);
+    const sav = tx.filter(t => t.type === 'Savings' && !Ledger.isReserveTxn(t)).reduce((s, t) => s + t.amount, 0);
+    const resSav = tx.filter(t => t.type === 'Savings' && Ledger.isReserveTxn(t)).reduce((s, t) => s + t.amount, 0);
     const exps = tx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve);
-    const totExp = exps.reduce((s, t) => s + t.amount, 0);
+    const totExp = exps.reduce((s, t) => s + t.amount, 0) + resSav;
     const bList = Ledger.effectiveBudgets(y, m);
     const clsMap = {}; bList.forEach(b => clsMap[b.category] = b.cls);
 
@@ -853,7 +885,7 @@ const Analytics = {
 
     const py = m === 0 ? y - 1 : y, pm = m === 0 ? 11 : m - 1;
     const prevTx = Ledger.cycleTxns(py, pm);
-    const prevExp = prevTx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation').reduce((s, t) => s + t.amount, 0);
+    const prevExp = prevTx.filter(t => (t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve) || (t.type === 'Savings' && Ledger.isReserveTxn(t))).reduce((s, t) => s + t.amount, 0);
     const expDelta = prevExp > 0 ? Math.round((totExp - prevExp) / prevExp * 100) : null;
 
     const flags = [];
@@ -891,7 +923,7 @@ const Analytics = {
     if (totExp > 0 && wknd / totExp > 0.45) flags.push({ sev:'warn', title:`Weekend Splurge (${Math.round(wknd/totExp*100)}%)`, desc:`${UI.mask(UI.inr(wknd))} spent on Saturdays & Sundays.` });
     if (!flags.length) flags.push({ sev:'good', title:'Disciplined Cashflow', desc:'All categories within limits and healthy discretionary ratio.' });
 
-    return { tx, inc, sav, totExp, needs, wants, microCnt, microAmt, wknd, flags, catTot, subCatTot, bList, totalDays, elapsed, remDays, expDelta };
+    return { tx, inc, sav, resSav, totExp, needs, wants, microCnt, microAmt, wknd, flags, catTot, subCatTot, bList, totalDays, elapsed, remDays, expDelta };
   }
 };
 
@@ -993,7 +1025,7 @@ const UI = {
     let sysIcon = '', sysDef = '';
     const sysMap = (Store.data && Store.data.settings && Store.data.settings.sysBudgetMeta) || {};
     const sysDefaults = {
-      loans:'Loans & EMIs', rds:'Recurring Deposits', res_rds:'Planned Reserve RDs', other_sav:'Savings & Investments',
+      loans:'Loans & EMIs', rds:'Recurring Deposits', res_rds:'Planned Reserve RDs', other_sav:'Savings & Investments', res_other:'Reserves',
       ev_insurance:'Insurance (Annual)', ev_school:'School Fees (Annual)',
       ev_tax:'Annual Bills & Tax', ev_festival:'Festivals & Birthdays'
     };
@@ -1363,7 +1395,7 @@ const Views = {
     const dueCount = (billedCCDue > 0 ? Store.data.creditCards.filter(c => Ledger.ccStatementSplit(c, end).billed > 0).length : 0)
       + Store.data.loans.filter(l => { if (!Ledger.isLoanActiveInCycle(l, Store.year, Store.month)) return false; const st = Ledger.loanStats(l); return st.remMonths > 0 && !st.paidThisCycle; }).length
       + Store.data.rds.filter(r => { const st = Ledger.rdStats(r); return st.remMonths > 0 && !st.paidThisCycle; }).length;
-    const ytdSav = Store.data.transactions.filter(t => t.type === 'Savings' && t.date.startsWith(String(Store.year))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const ytdSav = Store.data.transactions.filter(t => t.type === 'Savings' && !Ledger.isReserveTxn(t) && t.date.startsWith(String(Store.year))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
     const avail = a.inc - a.totExp - a.sav - upcomingFixed;
     const safeDay = Math.max(0, Math.round(avail / a.remDays));
@@ -1384,7 +1416,7 @@ const Views = {
         else if (safePct <= 25) safeCard.classList.add('state-tight');
       }
     }
-    if (el('ks-safe')) el('ks-safe').title = `Safe to Spend = Income (${UI.mask(UI.inr(a.inc))}) − Expenses (${UI.mask(UI.inr(a.totExp))}) − Savings (${UI.mask(UI.inr(a.sav))}) − Pending Fixed (${UI.mask(UI.inr(upcomingFixed))})`;
+    if (el('ks-safe')) el('ks-safe').title = `Safe to Spend = Income (${UI.mask(UI.inr(a.inc))}) − Expenses & Reserves (${UI.mask(UI.inr(a.totExp))}) − Savings & Investments (${UI.mask(UI.inr(a.sav))}) − Pending Fixed (${UI.mask(UI.inr(upcomingFixed))})`;
     if (el('ks-safe-bar')) el('ks-safe-bar').style.width = `${Math.max(0, Math.min(100, a.inc > 0 ? safePct : 0))}%`;
     el('k-avail').textContent = UI.maskKpi('safe', UI.inr(avail));
     el('k-avail-sub').textContent = `${a.remDays}d left · ${upcomingFixed > 0 ? UI.maskKpi('safe', UI.inr(upcomingFixed)) + ' due' : 'No dues'}`;
@@ -1408,16 +1440,17 @@ const Views = {
       dEl.className = `ks-pill ${a.expDelta > 0 ? 'up' : 'dn'}`;
     } else { dEl.textContent = 'MoM'; dEl.className = 'ks-pill'; }
 
-    const savRate = a.inc > 0 ? Math.round((a.inc - a.totExp) / a.inc * 100) : 0;
+    const savRate = a.inc > 0 ? Math.round(a.sav / a.inc * 100) : 0;
     const savCard = el('ks-sav');
     if (savCard) {
       savCard.classList.remove('sav-neutral', 'sav-ok', 'sav-low');
-      if (a.sav > 0 || (a.inc > 0 && savRate >= 20)) savCard.classList.add('sav-ok');
+      if (a.inc > 0 && savRate >= 20) savCard.classList.add('sav-ok');
+      else if (a.sav > 0) savCard.classList.add('sav-neutral');
       else if (a.inc > 0 && savRate < 10) savCard.classList.add('sav-low');
       else savCard.classList.add('sav-neutral');
     }
     el('k-sav').textContent = UI.maskKpi('sav', UI.inr(a.sav));
-    el('k-sav-rate').textContent = `${savRate}% net`;
+    el('k-sav-rate').textContent = `${savRate}% saved`;
     if (el('k-sav-ytd')) el('k-sav-ytd').textContent = `YTD ${UI.maskKpi('sav', UI.inr(ytdSav))}`;
 
     if (el('k-dues')) el('k-dues').textContent = UI.maskKpi('dues', UI.inr(totalDues));
@@ -1630,8 +1663,8 @@ const Views = {
 
     // Filtered summary strip + removable active filter chips
     const sumIn = list.filter(t => t.type === 'Income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const sumOut = list.filter(t => t.type === 'Expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const sumSav = list.filter(t => t.type === 'Savings').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const sumOut = list.filter(t => t.type === 'Expense' || Ledger.isReserveTxn(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const sumSav = list.filter(t => t.type === 'Savings' && !Ledger.isReserveTxn(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const net = sumIn - sumOut - sumSav;
     const chips = [];
     if (ColFilter.state.type) chips.push(`<button class="flt-chip" onclick="ColFilter.pick('type','')">Type: ${esc(ColFilter.state.type)} &times;</button>`);
@@ -1753,13 +1786,16 @@ const Views = {
     const resRdCatName = resRdRow ? resRdRow.category : 'Planned Reserve RDs';
     const otherSavRow = a.bList.find(b => b.sysKey === 'other_sav');
     const otherSavCatName = otherSavRow ? otherSavRow.category : 'Savings & Investments';
+    const otherResRow = a.bList.find(b => b.sysKey === 'res_other');
+    const otherResCatName = otherResRow ? otherResRow.category : 'Reserves';
     const customSavSet = new Set(a.bList.filter(b => b.isSavings && !b.system).map(b => normB(b.category)));
-    const rdSubSpent = {}, otherSavSubSpent = {}, customSavCatTot = {}, customSavSubTot = {};
-    let rdTotalSpent = 0, resRdTotalSpent = 0, otherSavTotalSpent = 0;
+    const rdSubSpent = {}, otherSavSubSpent = {}, otherResSubSpent = {}, customSavCatTot = {}, customSavSubTot = {};
+    let rdTotalSpent = 0, resRdTotalSpent = 0, otherSavTotalSpent = 0, otherResTotalSpent = 0;
     a.tx.filter(t => t.type === 'Savings').forEach(t => {
       const amt = Number(t.amount) || 0;
       const tCatN = normB(t.category), tSubN = normB(t.subCategory);
-      if (customSavSet.has(tCatN)) {
+      const isCustom = customSavSet.has(tCatN);
+      if (isCustom) {
         customSavCatTot[tCatN] = (customSavCatTot[tCatN] || 0) + amt;
         if (tSubN) customSavSubTot[`${tCatN}|${tSubN}`] = (customSavSubTot[`${tCatN}|${tSubN}`] || 0) + amt;
       }
@@ -1774,11 +1810,18 @@ const Views = {
           rdSubSpent[key] = (rdSubSpent[key] || 0) + amt;
           rdTotalSpent += amt;
         }
-      } else {
-        const lbl = (t.subCategory || 'Other Savings').trim();
-        const key = `${normB(otherSavCatName)}|${normB(lbl)}`;
-        otherSavSubSpent[key] = (otherSavSubSpent[key] || 0) + amt;
-        otherSavTotalSpent += amt;
+      } else if (!isCustom) {
+        if (Ledger.isReserveTxn(t)) {
+          const lbl = (t.subCategory || 'Other Reserve').trim();
+          const key = `${normB(otherResCatName)}|${normB(lbl)}`;
+          otherResSubSpent[key] = (otherResSubSpent[key] || 0) + amt;
+          otherResTotalSpent += amt;
+        } else {
+          const lbl = (t.subCategory || 'Other Savings').trim();
+          const key = `${normB(otherSavCatName)}|${normB(lbl)}`;
+          otherSavSubSpent[key] = (otherSavSubSpent[key] || 0) + amt;
+          otherSavTotalSpent += amt;
+        }
       }
     });
     const catTotNorm = {};
@@ -1792,26 +1835,33 @@ const Views = {
     const spentOf = b => b.sysKey === 'rds' ? rdTotalSpent
       : b.sysKey === 'res_rds' ? resRdTotalSpent
       : b.sysKey === 'other_sav' ? otherSavTotalSpent
+      : b.sysKey === 'res_other' ? otherResTotalSpent
       : (b.isSavings && !b.system) ? (customSavCatTot[normB(b.category)] || 0)
       : (catTotNorm[normB(b.category)] || 0);
 
-    const sumExpCats = a.bList.filter(b => !b.isSavings).reduce((s, b) => s + b.eff, 0);
+    const sumExpCats = a.bList.filter(b => !b.isSavings || b.isReserve).reduce((s, b) => s + b.eff, 0);
     const sumCats = a.bList.reduce((s, b) => s + b.eff, 0);
     const cap = Number(Store.data.settings.monthlyBudgetCap) || 0;
     const tot = cap > 0 ? cap : sumCats;
-    const used = a.totExp + rdTotalSpent + resRdTotalSpent + otherSavTotalSpent;
+    // a.totExp ALREADY includes all Reserves (Reserve RDs + non-RD Reserves) — add ONLY wealth Savings & Investments!
+    const used = a.totExp + a.sav;
     const pct = tot > 0 ? Math.round(used / tot * 100) : 0;
     const col = pct > 95 ? 'var(--rose)' : pct > 75 ? 'var(--amber)' : 'var(--emerald)';
 
     const cyc = Ledger.cycle(Store.year, Store.month);
-    // Pay-Yourself-First Zero-Based Waterfall (excludes RD from Fixed/EMI so Sav/RD never double-counts!)
+    // Pay-Yourself-First Zero-Based Waterfall: reflect BOTH allocated Savings/Reserve budgets AND actual RDs/Savings txns
     const wfInc = a.inc;
     const wfFixed = a.bList.filter(b => b.isPreset && !b.isSavings).reduce((s, b) => s + b.eff, 0);
-    const wfSav = Math.max(a.sav, Store.data.rds.filter(r => !r.isReserve && Ledger.rdStats(r).remMonths > 0).reduce((s, r) => s + (Number(r.amount) || 0), 0));
-    const wfSink = Ledger.festivalMonthly() + Store.data.rds.filter(r => !!r.isReserve && Ledger.rdStats(r).remMonths > 0).reduce((s, r) => s + (Number(r.amount) || 0), 0);
-    const wfVar = a.bList.filter(b => !b.isPreset && !b.system).reduce((s, b) => s + b.eff, 0);
-    const wfTot = Math.max(1, wfInc || (wfFixed + wfSav + wfSink + wfVar));
-    const wfOver = wfInc > 0 && (wfFixed + wfSav + wfSink + wfVar) > wfInc;
+    const activeWealthRD = Store.data.rds.filter(r => !r.isReserve && Ledger.rdStats(r).remMonths > 0).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const activeResRD = Store.data.rds.filter(r => !!r.isReserve && Ledger.rdStats(r).remMonths > 0).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const bgtWealthSav = a.bList.filter(b => b.isSavings && !b.isReserve).reduce((s, b) => s + b.eff, 0);
+    const bgtResSav = a.bList.filter(b => b.isSavings && !!b.isReserve).reduce((s, b) => s + b.eff, 0);
+    const wfSav = Math.max(a.sav, bgtWealthSav, activeWealthRD);
+    const wfSink = Ledger.festivalMonthly() + Math.max(bgtResSav, activeResRD);
+    const wfVar = a.bList.filter(b => !b.isPreset && !b.system && !b.isSavings).reduce((s, b) => s + b.eff, 0);
+    const wfSum = wfFixed + wfSav + wfSink + wfVar;
+    const wfTot = Math.max(1, wfInc, wfSum);
+    const wfOver = wfInc > 0 && wfSum > wfInc;
     el('bgt-summary').innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
         <div class="card-title">Monthly Budget <span style="font-size:.72rem;font-weight:500;color:var(--muted);margin-left:4px;cursor:pointer" onclick="Modals.openSettings('cycle')">${DateUtil.pretty(cyc.start)} – ${DateUtil.pretty(cyc.end)}</span></div>
@@ -1852,10 +1902,10 @@ const Views = {
       const ruleBase = Math.max(1, wfInc > 0 ? wfInc : (sumCats > 0 ? sumCats : (cap > 0 ? cap : 1)));
       const curRule = (Store.data.settings && Store.data.settings.budgetRule) || '503020';
       const planDen = Math.max(1, sumCats > 0 ? sumCats : ruleBase);
-      const needsSum = a.bList.filter(b => !b.isSavings && b.cls !== 'Want').reduce((s, b) => s + b.eff, 0);
+      const needsSum = a.bList.filter(b => (!b.isSavings || b.isReserve) && b.cls !== 'Want').reduce((s, b) => s + b.eff, 0);
       const wantsSum = a.bList.filter(b => !b.isSavings && b.cls === 'Want').reduce((s, b) => s + b.eff, 0);
       const growthSum = a.bList.filter(b => !b.isSavings && /health|educat|school|book|fit|gym|tech/i.test(b.category)).reduce((s, b) => s + b.eff, 0);
-      const wealthSum = a.bList.filter(b => b.isSavings).reduce((s, b) => s + b.eff, 0);
+      const wealthSum = a.bList.filter(b => b.isSavings && !b.isReserve).reduce((s, b) => s + b.eff, 0);
       const pChip = (lbl, actual, targetPct) => {
         const aPct = Math.round(actual / planDen * 100);
         const diff = aPct - targetPct;
@@ -1941,6 +1991,7 @@ const Views = {
       const key = `${normB(b.category)}|${normB(s.name)}`;
       if (b.sysKey === 'rds' || b.sysKey === 'res_rds') return rdSubSpent[key] || 0;
       if (b.sysKey === 'other_sav') return otherSavSubSpent[key] || 0;
+      if (b.sysKey === 'res_other') return otherResSubSpent[key] || 0;
       if (b.isSavings && !b.system) return customSavSubTot[key] || 0;
       return subCatTotNorm[key] || 0;
     };
@@ -1951,7 +2002,7 @@ const Views = {
       const hasSubs = !!(b.subs && b.subs.length);
       const isOpen = hasSubs && !!UI.bgtOpen[b.category];
       const cfBadge = b.cfAdj ? `<span class="bgt-cf-pill ${b.cfAdj > 0 ? 'pos' : 'neg'}" title="Carry-forward / rollover adjustment">${b.cfAdj > 0 ? '+' : ''}${UI.mask(UI.inr(b.cfAdj))}</span>` : '';
-      const badge = b.isSavings ? '<span class="bgt-micro sav" title="Savings commitment (RD)">S</span>' : (b.isPreset ? '<span class="bgt-micro fix" title="Fixed monthly preset">P</span>' : '') + (b.system ? '<span class="bgt-micro auto" title="Auto-synced from Loans / Sinking Funds">A</span>' : '');
+      const badge = b.isReserve ? '<span class="bgt-micro fix" style="background:var(--amber-soft);color:var(--amber)" title="Reserve set-aside (counts as planned expense)">R</span>' : b.isSavings ? '<span class="bgt-micro sav" title="Savings / Investment (wealth)">S</span>' : (b.isPreset ? '<span class="bgt-micro fix" title="Fixed monthly preset">P</span>' : '') + (b.system ? '<span class="bgt-micro auto" title="Auto-synced from Loans / Sinking Funds">A</span>' : '');
       const chev = hasSubs
         ? `<button type="button" class="bgt-chev ${isOpen ? 'open' : ''}" aria-label="Toggle subcategories" onclick="event.stopPropagation();UI.toggleBgtOpen(${escJs(b.category)})">&#9656;</button>`
         : `<span style="display:inline-block;width:21px"></span>`;
@@ -1992,7 +2043,7 @@ const Views = {
       const barCol = b.isSavings ? (p >= 100 ? 'var(--emerald)' : 'var(--teal)') : (p > 100 || (!b.eff && sp > 0) ? 'var(--rose)' : p > 75 ? 'var(--amber)' : 'var(--emerald)');
       const hasSubs = !!(b.subs && b.subs.length);
       const isOpen = hasSubs && !!UI.bgtOpen[b.category];
-      const badge = b.isSavings ? '<span class="bgt-micro sav">S</span>' : (b.isPreset ? '<span class="bgt-micro fix">P</span>' : '') + (b.system ? '<span class="bgt-micro auto">A</span>' : '');
+      const badge = b.isReserve ? '<span class="bgt-micro fix" style="background:var(--amber-soft);color:var(--amber)">R</span>' : b.isSavings ? '<span class="bgt-micro sav">S</span>' : (b.isPreset ? '<span class="bgt-micro fix">P</span>' : '') + (b.system ? '<span class="bgt-micro auto">A</span>' : '');
       const subMob = isOpen ? `<div class="sub-bgt-mob">${b.subs.map(s => {
         const ssp = subSpentVal(b, s);
         const spct = s.amount > 0 ? Math.round(ssp / s.amount * 100) : (ssp > 0 ? 100 : 0);
@@ -2058,13 +2109,13 @@ const Views = {
 
   analytics() {
     const a = Analytics.inspect(Store.year, Store.month);
-    const rate = a.inc > 0 ? Math.round((a.inc - a.totExp) / a.inc * 100) : 0;
+    const rate = a.inc > 0 ? Math.round(a.sav / a.inc * 100) : 0;
     let yInc = 0, yExp = 0, ySav = 0; const yr = [];
     for (let m = 0; m < 12; m++) {
       const tx = Ledger.cycleTxns(Store.year, m);
       const i = tx.filter(t=>t.type==='Income').reduce((s,t)=>s+t.amount,0);
-      const e = tx.filter(t=>t.type==='Expense' && t.category!=='Reconciliation').reduce((s,t)=>s+t.amount,0);
-      const sv = tx.filter(t=>t.type==='Savings').reduce((s,t)=>s+t.amount,0);
+      const e = tx.filter(t=>(t.type==='Expense' && t.category!=='Reconciliation' && !t.fromReserve) || (t.type==='Savings' && Ledger.isReserveTxn(t))).reduce((s,t)=>s+t.amount,0);
+      const sv = tx.filter(t=>t.type==='Savings' && !Ledger.isReserveTxn(t)).reduce((s,t)=>s+t.amount,0);
       yInc += i; yExp += e; ySav += sv; yr.push({ m, i, e });
     }
 
@@ -2128,7 +2179,7 @@ const Views = {
     const totBank = Object.values(bank).reduce((s, v) => s + v, 0);
     const totCC = Object.values(cc).reduce((s, v) => s + v, 0);
     const totLoan = Store.data.loans.reduce((s, l) => s + Ledger.loanStats(l).remPayable, 0);
-    const ytdSav = Store.data.transactions.filter(t => t.type === 'Savings' && t.date.startsWith(String(Store.year))).reduce((s, t) => s + t.amount, 0);
+    const ytdSav = Store.data.transactions.filter(t => t.type === 'Savings' && !Ledger.isReserveTxn(t) && t.date.startsWith(String(Store.year))).reduce((s, t) => s + t.amount, 0);
     const pendingReimb = Store.data.transactions.filter(t => t.reimbursable && t.type === 'Expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
     el('acc-wealth').innerHTML = `
@@ -2264,7 +2315,7 @@ const Modals = {
       el('mt-via-lbl').textContent = 'Credited To'; el('mt-to-wrap').style.display = 'none';
       el('mt-via').innerHTML = optHtml(bIds);
     } else if (t === 'Savings') {
-      const savCats = [...new Set(['Savings', 'Investments', 'Reserve', ...Store.data.budgets.filter(b => b.isSavings).map(b => b.category)])];
+      const savCats = [...new Set([...Ledger.effectiveBudgets(Store.year, Store.month).filter(b => b.isSavings).map(b => b.category), 'Savings', 'Investments', 'Reserve'])];
       el('mt-cat').innerHTML = optHtml(savCats);
       el('mt-via-lbl').textContent = 'From Account'; el('mt-to-wrap').style.display = 'flex';
       el('mt-via').innerHTML = optHtml(bIds);
@@ -2304,6 +2355,66 @@ const Modals = {
     if (bank[via] !== undefined) out.textContent = `Bal: ${UI.mask(UI.inr(bank[via]))}`;
     else if (cc[via] !== undefined) out.textContent = `Due: ${UI.mask(UI.inr(Math.max(0, cc[via])))}`;
     else out.textContent = '';
+  },
+  getBudgetSubsForCat(cat) {
+    if (!cat || cat === 'Income') return [];
+    const norm = s => String(s || '').trim().toLowerCase();
+    const nc = norm(cat);
+    if (cat === 'Transfer') return ['Account Transfer', 'CC Bill Settlement', 'Salary Bridge'];
+    const bRows = Ledger.effectiveBudgets(Store.year, Store.month).filter(b => norm(b.category) === nc);
+    const raw = [];
+    bRows.forEach(b => {
+      if (b.presetSub) raw.push(b.presetSub);
+      (b.subs || []).forEach(s => { if (s && s.name) raw.push(s.name); });
+    });
+    if (Ledger.isLoansCat(cat)) Store.data.loans.forEach(l => { if (l.name) raw.push(l.name); });
+    if (cat === 'Savings' || cat === 'Investments') Store.data.rds.filter(r => !r.isReserve).forEach(r => { if (r.name) raw.push(r.name); });
+    if (cat === 'Reserve') Store.data.rds.filter(r => !!r.isReserve).forEach(r => { if (r.name) raw.push(r.name); });
+    const seen = new Set(), out = [];
+    raw.forEach(r => {
+      const v = String(r || '').trim();
+      if (!v) return;
+      const k = v.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); out.push(v); }
+    });
+    return out;
+  },
+  getSuggestedSubsForCat(cat, excludeList = []) {
+    const ex = new Set(excludeList.map(x => String(x || '').trim().toLowerCase()));
+    const norm = s => String(s || '').trim().toLowerCase();
+    const nc = norm(cat);
+    const baseKey = Object.keys(BASE_SUBS).find(k => norm(k) === nc);
+    const extraByHint = [];
+    if (/invest|sip|mf|wealth/.test(nc)) extraByHint.push(...(BASE_SUBS.Investments || []));
+    if (/reserv|maint|sink/.test(nc)) extraByHint.push(...(BASE_SUBS.Reserve || []));
+    if (/sav|rd|emerg/.test(nc)) extraByHint.push(...(BASE_SUBS.Savings || []));
+    if (/bill|util/.test(nc)) extraByHint.push(...(BASE_SUBS.Bills || []));
+    if (/food|groc|din/.test(nc)) extraByHint.push(...(BASE_SUBS.Food || []));
+    if (/fuel|veh|car|bike|trans|comm/.test(nc)) extraByHint.push(...(BASE_SUBS.Transport || []));
+    if (/home|house|rent|soc/.test(nc)) extraByHint.push(...(BASE_SUBS.Home || []));
+    if (/health|med|doc|insur/.test(nc)) extraByHint.push(...(BASE_SUBS.Health || []));
+    const all = [
+      ...(baseKey ? BASE_SUBS[baseKey] : []),
+      ...extraByHint,
+      ...this.getSubsForCat(cat)
+    ];
+    const seen = new Set(), out = [];
+    all.forEach(r => {
+      const v = String(r || '').trim();
+      if (!v) return;
+      const k = v.toLowerCase();
+      if (!seen.has(k) && !ex.has(k)) { seen.add(k); out.push(v); }
+    });
+    return out;
+  },
+  renderBudgetSubSuggestions() {
+    const box = el('mb-sub-sugg'); if (!box) return;
+    const cat = (el('mb-cat') ? el('mb-cat').value : '').trim();
+    const existing = [...document.querySelectorAll('#mb-subs-list .mb-sub-name')].map(i => i.value.trim()).filter(Boolean);
+    const sugg = cat ? this.getSuggestedSubsForCat(cat, existing).slice(0, 10) : [];
+    box.innerHTML = sugg.length
+      ? `<span class="mb-sugg-lbl">Suggestions:</span>` + sugg.map(s => `<button type="button" class="mb-sugg-chip" onclick="Modals.addBudgetSubRow(${escJs(s)},'');Modals.renderBudgetSubSuggestions()">+ ${esc(s)}</button>`).join('')
+      : '';
   },
   getSubsForCat(cat) {
     if (!cat || cat === 'Income') return [];
@@ -2799,14 +2910,14 @@ const Modals = {
       if (sysNote) {
         const srcTxt = sysKey === 'loans'
           ? 'Synced from active Loans in Accounts. Edit name, icon, limit, or EMIs here.'
-          : sysKey === 'rds'
+          : (sysKey === 'rds' || sysKey === 'res_rds')
           ? 'Synced from active RDs in Accounts. Edit name, icon, limit, or deposits here.'
           : 'Synced from Annual Sinking Funds. Items update monthly reserves (amount × 12).';
         el('mb-sys-txt').textContent = srcTxt;
         sysNote.style.display = 'flex';
       }
       if (sysJump) {
-        if (sysKey === 'loans' || sysKey === 'rds') {
+        if (sysKey === 'loans' || sysKey === 'rds' || sysKey === 'res_rds') {
           sysJump.textContent = 'Accounts →';
           sysJump.style.display = 'inline-flex';
           sysJump.onclick = () => { Modals.close('m-budget'); Router.go('accounts'); };
@@ -2824,7 +2935,9 @@ const Modals = {
       if (pToggle) pToggle.style.display = 'block';
       el('mb-pwrap').style.display = b.isPreset ? 'grid' : 'none';
     }
-    el('mb-cat').value = b.category; el('mb-cls').value = b.cls; el('mb-amt').value = b.amount;
+    el('mb-cat').value = b.category;
+    el('mb-cls').value = b.isReserve ? 'Reserve' : b.isSavings ? 'Savings' : (b.cls || 'Need');
+    el('mb-amt').value = b.amount;
     if (el('mb-roll')) el('mb-roll').value = sysKey ? (b.rawRollover || '') : (b.rollover || '');
     if (el('mb-icon')) el('mb-icon').value = b.icon || '';
     this.renderBudgetIconGrid(b.icon || '');
@@ -2833,6 +2946,7 @@ const Modals = {
     el('mb-subs-list').innerHTML = '';
     (b.subs || []).forEach(s => this.addBudgetSubRow(s.name, s.amount, s.refType || '', s.refId || '', !!s.isFixed));
     this.syncBudgetSubSum();
+    this.renderBudgetSubSuggestions();
     this.open('m-budget');
   },
   resetSysBudget() {
@@ -2841,7 +2955,7 @@ const Modals = {
     if (Store.data.settings.sysBudgetMeta && Store.data.settings.sysBudgetMeta[sk]) {
       const oldMeta = Store.data.settings.sysBudgetMeta[sk];
       const sysDefaults = {
-        loans:'Loans & EMIs', rds:'Recurring Deposits', res_rds:'Planned Reserve RDs', other_sav:'Savings & Investments',
+        loans:'Loans & EMIs', rds:'Recurring Deposits', res_rds:'Planned Reserve RDs', other_sav:'Savings & Investments', res_other:'Reserves',
         ev_insurance:'Insurance (Annual)', ev_school:'School Fees (Annual)',
         ev_tax:'Annual Bills & Tax', ev_festival:'Festivals & Birthdays'
       };
@@ -2863,13 +2977,14 @@ const Modals = {
     const lockedDel = (refType === 'loan' || refType === 'rd');
     const delBtn = lockedDel
       ? `<button type="button" class="act-btn" onclick="UI.toast('Delete ${refType === 'loan' ? 'loans' : 'RDs'} from the Accounts page to preserve history')" title="Manage deletion in Accounts" aria-label="Linked record" style="opacity:.45">&#128274;</button>`
-      : `<button type="button" class="act-btn del" onclick="this.parentElement.remove();Modals.syncBudgetSubSum()" title="Remove" aria-label="Remove subcategory">&times;</button>`;
-    row.innerHTML = `<input type="text" class="mb-sub-name" placeholder="Subcategory (e.g. Groceries)" value="${esc(name)}">
+      : `<button type="button" class="act-btn del" onclick="this.parentElement.remove();Modals.syncBudgetSubSum();Modals.renderBudgetSubSuggestions()" title="Remove" aria-label="Remove subcategory">&times;</button>`;
+    row.innerHTML = `<input type="text" class="mb-sub-name" placeholder="Subcategory (e.g. Groceries)" value="${esc(name)}" oninput="Modals.renderBudgetSubSuggestions()">
       <input type="number" class="mb-sub-amt" min="0" step="1" placeholder="Limit ₹" value="${esc(amount)}" oninput="Modals.syncBudgetSubSum()" onkeydown="Modals.onRepeatKey(event,'bgt-sub')">
       <label class="sub-fix-lbl" title="Fixed monthly preset subcategory"><input type="checkbox" class="mb-sub-fix"${isFixed?' checked':''}>Fix</label>
       ${delBtn}`;
     el('mb-subs-list').appendChild(row);
     this.syncBudgetSubSum();
+    this.renderBudgetSubSuggestions();
   },
   syncBudgetSubSum() {
     const amts = [...document.querySelectorAll('#mb-subs-list .mb-sub-amt')].map(i => parseFloat(i.value) || 0);
@@ -3125,8 +3240,9 @@ const Modals = {
   renderReviewInbox() {
     const list = Store.data.pendingGmail || [];
     el('rev-sub').textContent = `${list.length} staged Gmail alert(s) — verify, save rule, or skip forever`;
-    const cats = [...new Set([...Ledger.effectiveBudgets(Store.year, Store.month).filter(b => !b.isSavings).map(b => b.category), ...Object.keys(BASE_SUBS).filter(c => !['Income','Savings','Transfer'].includes(c))])];
-    const savCats = [...new Set(['Savings', 'Investments', 'Reserve', ...(Store.data.budgets || []).filter(b => b.isSavings).map(b => b.category)])];
+    const effBgt = Ledger.effectiveBudgets(Store.year, Store.month);
+    const cats = [...new Set([...effBgt.filter(b => !b.isSavings).map(b => b.category), ...Object.keys(BASE_SUBS).filter(c => !['Income','Savings','Investments','Reserve','Transfer'].includes(c))])];
+    const savCats = [...new Set([...effBgt.filter(b => b.isSavings).map(b => b.category), 'Savings', 'Investments', 'Reserve'])];
     const bankIds = Store.data.accounts.map(a => a.id);
     const allVias = [...bankIds, ...Store.data.creditCards.map(c => c.name)];
     el('rev-list').innerHTML = list.length ? list.map(it => {
@@ -3137,14 +3253,25 @@ const Modals = {
       const savToOpts = `<option value="">External Scheme (APY / SSY / PPF / RD)</option>` + bankIds.filter(v => v !== it.via).map(v => `<option value="${esc(v)}"${v===it.to?' selected':''}>${esc(v)}</option>`).join('');
       const isCCDest = it.type === 'Transfer' && Store.data.creditCards.some(c => c.name === it.to);
       const canSplit = (it.type === 'Transfer' && !isCCDest) || it.type === 'Savings' || it.type === 'Expense';
-      const subPlaceholder = it.type === 'Transfer' ? 'Transfer type...' : it.type === 'Savings' ? 'Scheme / RD...' : 'Subcategory...';
-      const subB = (it.type === 'Income') ? null : this._buildSubSelOpts(it.category || it.type, it.subCategory || '', subPlaceholder);
-      const subCell = subB
-        ? `<div class="rv-sub-wrap">
-            <select class="rv-sub-sel" onchange="Modals.onReviewSubSel(this,${escJs(it.id)})">${subB.html}</select>
-            <input type="text" class="rv-sub" value="${esc(subB.isOther ? (it.subCategory||'') : (subB.match||''))}" placeholder="New subcategory..." style="display:${subB.isOther ? 'block' : 'none'}" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">
-          </div>`
-        : `<input type="text" class="rv-sub" value="${esc(it.subCategory||'')}" placeholder="Salary / Refund" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">`;
+      const subPlaceholder = it.type === 'Transfer' ? 'Transfer type...' : it.type === 'Savings' ? 'Budget subcat...' : 'Budget subcat...';
+      // Review Inbox dropdown shows ONLY Budget subcategories; remaining suggestions appear inside Others!
+      const bgtSubs = (it.type === 'Income') ? [] : this.getBudgetSubsForCat(it.category || it.type);
+      const remSugg = (it.type === 'Income' || it.type === 'Transfer') ? [] : this.getSuggestedSubsForCat(it.category || it.type, bgtSubs);
+      const curSub = String(it.subCategory || '').trim();
+      const bgtMatch = curSub ? bgtSubs.find(s => s.toLowerCase() === curSub.toLowerCase()) : null;
+      const forceOther = !!it._subOther || !!(curSub && !bgtMatch);
+      const subOptsHtml = `<option value="">${esc(subPlaceholder)}</option>` +
+        bgtSubs.map(s => `<option value="${esc(s)}"${bgtMatch && s === bgtMatch ? ' selected' : ''}>${esc(s)}</option>`).join('') +
+        `<option value="__OTHER__"${forceOther ? ' selected' : ''}>Others (Add new...)</option>`;
+      const suggPills = (forceOther && remSugg.length)
+        ? `<div class="rv-sugg-row"><span class="rv-sugg-lbl">Suggestions:</span>${remSugg.slice(0, 10).map(s => `<button type="button" class="rv-sugg-chip" onclick="Modals.pickReviewSubSugg(${escJs(it.id)},${escJs(s)})">+ ${esc(s)}</button>`).join('')}</div>`
+        : '';
+      const subCell = (it.type === 'Income')
+        ? `<input type="text" class="rv-sub" value="${esc(it.subCategory||'')}" placeholder="Salary / Refund" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">`
+        : `<div class="rv-sub-wrap">
+            <select class="rv-sub-sel" onchange="Modals.onReviewSubSel(this,${escJs(it.id)})">${subOptsHtml}</select>
+            <input type="text" class="rv-sub" value="${esc(forceOther ? (it.subCategory||'') : (bgtMatch||''))}" placeholder="New subcategory..." style="display:${forceOther ? 'block' : 'none'}" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">
+          </div>`;
       const cCls = it.confidence === 'high' ? 't-ok' : it.confidence === 'low' ? 't-over' : 't-warn';
       return `<div class="rev-card ${esc(it.confidence||'medium')}" data-rid="${esc(it.id)}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
@@ -3164,7 +3291,11 @@ const Modals = {
           <select class="rv-via" onchange="Actions.updateReviewField(${escJs(it.id)},'via',this.value);${(it.type==='Transfer'||it.type==='Savings')?'Modals.renderReviewInbox()':''}">${viaOpts}</select>
           ${subCell}
         </div>
+        ${suggPills}
         ${it.type === 'Savings' ? `<div class="rev-sav-to"><span>To Account</span><select class="rv-to" onchange="Actions.updateReviewField(${escJs(it.id)},'to',this.value)">${savToOpts}</select></div>` : ''}
+        <div class="rv-note-row">
+          <input type="text" class="rv-note" value="${esc(it.note||'')}" placeholder="Add note (optional)..." onchange="Actions.updateReviewField(${escJs(it.id)},'note',this.value)">
+        </div>
         <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap">
           <button class="btn btn-ghost btn-xs" onclick="Actions.skipReviewItem(${escJs(it.id)})">Skip Forever</button>
           ${it.type === 'Expense' && Number(it.amount) >= 1000 ? `<button class="btn btn-ghost btn-xs" style="border-color:var(--amber);color:var(--amber)" onclick="Modals.openConvertToEmi('review',${escJs(it.id)})">Convert to EMI</button>` : ''}
@@ -3175,15 +3306,25 @@ const Modals = {
     }).join('') : '<div class="empty"><p>Review Inbox is empty — you are all caught up!</p></div>';
   },
   onReviewSubSel(sel, id) {
-    const wrap = sel.closest('.rv-sub-wrap');
-    const inp = wrap ? wrap.querySelector('.rv-sub') : null;
+    const it = (Store.data.pendingGmail || []).find(x => x.id === id);
     if (sel.value === '__OTHER__') {
-      if (inp) { inp.value = ''; inp.style.display = 'block'; inp.focus(); }
-      Actions.updateReviewField(id, 'subCategory', '');
+      if (it) { it._subOther = true; it.subCategory = ''; Store.save(); }
+      this.renderReviewInbox();
+      setTimeout(() => {
+        const inp = document.querySelector(`.rev-card[data-rid="${id}"] .rv-sub`);
+        if (inp) inp.focus();
+      }, 20);
     } else {
-      if (inp) { inp.value = sel.value; inp.style.display = 'none'; }
+      if (it) { it._subOther = false; }
       Actions.updateReviewField(id, 'subCategory', sel.value);
+      this.renderReviewInbox();
     }
+  },
+  pickReviewSubSugg(id, val) {
+    const it = (Store.data.pendingGmail || []).find(x => x.id === id);
+    if (it) it._subOther = true;
+    Actions.updateReviewField(id, 'subCategory', val);
+    this.renderReviewInbox();
   },
   openCsvImport() {
     const vias = [...Store.data.accounts.map(a => a.id), ...Store.data.creditCards.map(c => c.name)];
@@ -4971,14 +5112,18 @@ const Actions = {
     if (field === 'type') {
       const defExp = (Store.data.budgets.find(b => !b.isSavings) || {}).category || 'Shopping';
       it.category = val === 'Income' ? 'Income' : val === 'Savings' ? 'Savings' : val === 'Transfer' ? 'Transfer' : defExp;
+      it._subOther = false;
       if (val === 'Transfer' && !it.subCategory) it.subCategory = 'Account Transfer';
       else if (val !== 'Transfer' && it.subCategory && !Modals.getSubsForCat(it.category).some(s => s.toLowerCase() === String(it.subCategory).trim().toLowerCase())) it.subCategory = '';
       if (val === 'Income' || val === 'Expense') it.to = '';
       if (val === 'Savings' && it.to && !Store.data.accounts.some(a => a.id === it.to && a.id !== it.via)) it.to = '';
     }
-    if (field === 'category' && it.subCategory) {
-      const allowed = Modals.getSubsForCat(val);
-      if (!allowed.some(s => s.toLowerCase() === String(it.subCategory).trim().toLowerCase())) it.subCategory = '';
+    if (field === 'category') {
+      it._subOther = false;
+      if (it.subCategory) {
+        const allowed = Modals.getBudgetSubsForCat(val);
+        if (!allowed.some(s => s.toLowerCase() === String(it.subCategory).trim().toLowerCase())) it.subCategory = '';
+      }
     }
     if (field === 'to' && it.type === 'Transfer') {
       const isCC = Store.data.creditCards.some(c => c.name === val);
@@ -5001,7 +5146,7 @@ const Actions = {
       id: it.id, date: it.date, ts: it.ts || Date.now(), time: it.time || '',
       type: it.type, category: cat, subCategory: sub,
       via: it.via, to: it.to || '', amount: Number(it.amount) || 0, note: it.note || '',
-      isReserve: it.category === 'Reserve' || !!it.isReserve || !!(rd && rd.isReserve),
+      isReserve: Ledger.isReserveTxn(it) || !!it.isReserve || !!(rd && rd.isReserve),
       loanId: it.loanId || (loan ? loan.id : ''),
       rdId: it.rdId || (rd ? rd.id : ''),
       gmailMsgId: it.gmailMsgId || ''
@@ -5306,7 +5451,7 @@ const Actions = {
             }
           } else extraSubs.push({ name: s.name, amount: s.amount });
         });
-      } else if (sk === 'rds') {
+      } else if (sk === 'rds' || sk === 'res_rds') {
         rows.forEach(s => {
           if (s.refType === 'rd' && s.refId) {
             const rd = Store.data.rds.find(r => r.id === s.refId);
@@ -5351,9 +5496,10 @@ const Actions = {
         });
       }
 
+      const rawCls = el('mb-cls').value;
       const meta = {
         category: catName,
-        cls: el('mb-cls').value,
+        cls: (rawCls === 'Want') ? 'Want' : 'Need',
         icon: el('mb-icon') ? el('mb-icon').value : '',
         rollover: el('mb-roll') ? el('mb-roll').value : ''
       };
@@ -5382,8 +5528,13 @@ const Actions = {
     const sysDup = Ledger.effectiveBudgets(Store.year, Store.month).find(x => x.system && x.category.toLowerCase() === catName.toLowerCase());
     if (sysDup) { UI.toast(`"${catName}" is already used by an active budget category`, 'err'); return; }
     const subs = rows.map(s => ({ name: s.name, amount: s.amount, isFixed: !!s.isFixed }));
+    const rawCls = el('mb-cls').value;
+    const isSavFlag = rawCls === 'Savings' || rawCls === 'Reserve';
+    const isResFlag = rawCls === 'Reserve';
     const r = {
-      category: catName, cls: el('mb-cls').value,
+      category: catName, cls: rawCls === 'Want' ? 'Want' : 'Need',
+      isSavings: isSavFlag,
+      isReserve: isResFlag,
       rollover: el('mb-roll') ? el('mb-roll').value : '',
       icon: el('mb-icon') ? el('mb-icon').value : '',
       amount: effAmt,
@@ -6383,7 +6534,7 @@ const App = {
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '50',
+  APP_BUILD_VER: '52',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })

@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=50"></script>
-<script src="cloud-api.js?v=50"></script>
-<link rel="stylesheet" href="styles.css?v=50">
+<script src="config.js?v=52"></script>
+<script src="cloud-api.js?v=52"></script>
+<link rel="stylesheet" href="styles.css?v=52">
 </head>
 <body>
 
@@ -886,8 +886,8 @@
         </div>
       </div>
       <div class="f-grid">
-        <div class="fg"><label>Category</label><input type="text" id="mb-cat" placeholder="e.g. Bills"></div>
-        <div class="fg"><label>Type</label><select id="mb-cls"><option value="Need">Need (Essential)</option><option value="Want">Want (Discretionary)</option></select></div>
+        <div class="fg"><label>Category</label><input type="text" id="mb-cat" placeholder="e.g. Bills" oninput="Modals.renderBudgetSubSuggestions()"></div>
+        <div class="fg"><label>Type</label><select id="mb-cls"><option value="Need">Need (Essential)</option><option value="Want">Want (Discretionary)</option><option value="Savings">Savings / Investment</option><option value="Reserve">Reserve / Sinking Fund</option></select></div>
         <div class="fg"><label>Monthly Budget (&#8377;)</label><input type="number" id="mb-amt" min="0" step="1"></div>
         <div class="fg">
           <label>Icon</label>
@@ -920,11 +920,12 @@
         <div class="fg"><label>Preset SubCategory</label><input type="text" id="mb-psub" placeholder="e.g. Rent"></div>
         <div class="fg"><label>Default Account</label><select id="mb-pvia"></select></div>
       </div>
-      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <div class="mb-sub-pane">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
           <label style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)">Subcategories (Optional)</label>
-          <button type="button" class="btn btn-ghost btn-xs" onclick="Modals.addBudgetSubRow()">+ Add Subcategory</button>
+          <button type="button" class="btn btn-ghost btn-xs" style="border-radius:99px;padding:4px 10px" onclick="Modals.addBudgetSubRow()">+ Add Subcategory</button>
         </div>
+        <div class="mb-sugg-row" id="mb-sub-sugg"></div>
         <div class="sub-edit-list" id="mb-subs-list"></div>
         <div class="card-sub" id="mb-sub-hint" style="margin-top:6px"></div>
       </div>
@@ -1401,6 +1402,6 @@
   </div>
 </div>
 
-<script src="app.js?v=50"></script>
+<script src="app.js?v=52"></script>
 </body>
 </html>
