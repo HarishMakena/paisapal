@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=48"></script>
-<script src="cloud-api.js?v=48"></script>
-<link rel="stylesheet" href="styles.css?v=48">
+<script src="config.js?v=49"></script>
+<script src="cloud-api.js?v=49"></script>
+<link rel="stylesheet" href="styles.css?v=49">
 </head>
 <body>
 
@@ -1156,9 +1156,9 @@
     <div class="m-body">
       <div class="f-grid" style="margin-bottom:8px">
         <div class="fg"><label>From Account</label><input type="text" id="mat-from" readonly></div>
-        <div class="fg"><label>Destination Account</label><select id="mat-to" onchange="Modals.onAllocToChange()"></select></div>
+        <div class="fg" id="mat-to-fg"><label>Destination Account</label><select id="mat-to" onchange="Modals.onAllocToChange()"></select></div>
       </div>
-      <div style="font-size:.73rem;color:var(--muted);line-height:1.45;margin-bottom:4px">
+      <div id="mat-hint" style="font-size:.73rem;color:var(--muted);line-height:1.45;margin-bottom:4px">
         The bulk <strong style="color:var(--text)">Transfer</strong> stays intact so both bank balances match reality. Each item below logs as paid from the destination account — zero double-counting.
       </div>
       <div class="mat-chips" id="mat-chips"></div>
@@ -1167,7 +1167,7 @@
         <button type="button" class="btn btn-ghost btn-xs" onclick="Modals.addAllocRow()">+ Add Item</button>
       </div>
       <div class="mat-sum" id="mat-sum"></div>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.76rem;color:var(--text-2);cursor:pointer">
+      <label id="mat-tpl-wrap" style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.76rem;color:var(--text-2);cursor:pointer">
         <input type="checkbox" id="mat-save-tpl" checked>
         <span id="mat-tpl-lbl">Save as monthly template for this account</span>
       </label>
@@ -1401,6 +1401,6 @@
   </div>
 </div>
 
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
 </body>
 </html>

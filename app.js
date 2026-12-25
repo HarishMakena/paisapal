@@ -956,7 +956,7 @@ const UI = {
     let sysIcon = '', sysDef = '';
     const sysMap = (Store.data && Store.data.settings && Store.data.settings.sysBudgetMeta) || {};
     const sysDefaults = {
-      loans:'Loans & EMIs', rds:'Recurring Deposits', other_sav:'Savings & Investments',
+      loans:'Loans & EMIs', rds:'Recurring Deposits', res_rds:'Planned Reserve RDs', other_sav:'Savings & Investments',
       ev_insurance:'Insurance (Annual)', ev_school:'School Fees (Annual)',
       ev_tax:'Annual Bills & Tax', ev_festival:'Festivals & Birthdays'
     };
@@ -2723,7 +2723,7 @@ const Modals = {
     if (Store.data.settings.sysBudgetMeta && Store.data.settings.sysBudgetMeta[sk]) {
       const oldMeta = Store.data.settings.sysBudgetMeta[sk];
       const sysDefaults = {
-        loans:'Loans & EMIs', rds:'Recurring Deposits', other_sav:'Savings & Investments',
+        loans:'Loans & EMIs', rds:'Recurring Deposits', res_rds:'Planned Reserve RDs', other_sav:'Savings & Investments',
         ev_insurance:'Insurance (Annual)', ev_school:'School Fees (Annual)',
         ev_tax:'Annual Bills & Tax', ev_festival:'Festivals & Birthdays'
       };
@@ -2812,12 +2812,38 @@ const Modals = {
     const item = src === 'review'
       ? (Store.data.pendingGmail || []).find(x => x.id === id)
       : Store.data.transactions.find(x => x.id === id);
-    if (!item) { UI.toast('Transfer not found', 'err'); return; }
+    if (!item) { UI.toast('Transaction not found', 'err'); return; }
+    const isExp = item.type === 'Expense';
+    const toFg = el('mat-to-fg'), hintEl = el('mat-hint'), tplWrap = el('mat-tpl-wrap');
+    if (isExp) {
+      this.allocCtx = { src, id, mode: 'expense', from: item.via, origCat: item.category || 'Shopping', origSub: item.subCategory || '', amount: Number(item.amount) || 0, date: item.date };
+      el('mat-title').textContent = src === 'review' ? 'Split & Approve Expense' : 'Split Expense';
+      el('mat-sub').textContent = `${UI.mask(UI.inr(item.amount))} · ${DateUtil.pretty(item.date)}${item.note ? ' · ' + item.note.slice(0, 42) : ''}`;
+      el('mat-from').value = item.via;
+      if (toFg) toFg.style.display = 'none';
+      if (tplWrap) tplWrap.style.display = 'none';
+      if (hintEl) hintEl.innerHTML = `Each row below logs as its own item paid from <strong style="color:var(--text)">${esc(item.via)}</strong>. Any leftover amount automatically stays under <strong style="color:var(--text)">${esc(item.category || 'Shopping')}</strong>.`;
+      el('mat-apply-btn').textContent = src === 'review' ? 'Approve & Split' : 'Apply Split';
+      this.renderAllocChips('expense');
+      el('mat-rows').innerHTML = '';
+      this.addAllocRow('Expense', item.category || this._allocExpCats()[0] || 'Shopping', item.subCategory || '', '');
+      this.updateAllocSum();
+      this.open('m-alloc-tr');
+      return;
+    }
     const bIds = Store.data.accounts.map(a => a.id);
     const destChoices = bIds.filter(a => a !== item.via);
-    if (!destChoices.length) { UI.toast('Add your destination savings account in Accounts first', 'err'); return; }
+    if (!destChoices.length) {
+      UI.toast(item.type === 'Savings'
+        ? 'Add your Emergency/Savings account in Accounts first, or approve as External Savings'
+        : 'Add your destination savings account in Accounts first', 'err');
+      return;
+    }
+    if (toFg) toFg.style.display = '';
+    if (tplWrap) tplWrap.style.display = 'flex';
+    if (hintEl) hintEl.innerHTML = `The bulk <strong style="color:var(--text)">Transfer</strong> stays intact so both bank balances match reality. Each item below logs as paid from the destination account — zero double-counting.`;
     const toDef = (item.to && destChoices.includes(item.to)) ? item.to : destChoices[0];
-    this.allocCtx = { src, id, from: item.via, amount: Number(item.amount) || 0, date: item.date };
+    this.allocCtx = { src, id, mode: 'transfer', from: item.via, amount: Number(item.amount) || 0, date: item.date };
     el('mat-title').textContent = src === 'review' ? 'Split & Approve Transfer' : 'Split / Allocate Transfer';
     el('mat-sub').textContent = `${UI.mask(UI.inr(item.amount))} · ${DateUtil.pretty(item.date)}${item.note ? ' · ' + item.note.slice(0, 42) : ''}`;
     el('mat-from').value = item.via;
@@ -2825,7 +2851,7 @@ const Modals = {
     el('mat-apply-btn').textContent = src === 'review' ? 'Approve & Split' : 'Apply Split';
     el('mat-tpl-lbl').textContent = `Save as monthly template for ${toDef}`;
     el('mat-save-tpl').checked = true;
-    this.renderAllocChips();
+    this.renderAllocChips('transfer');
     el('mat-rows').innerHTML = '';
 
     // Preload existing linked splits if re-editing, else saved template for destination account, else starter rows
@@ -2850,14 +2876,19 @@ const Modals = {
     const toAcc = el('mat-to').value;
     if (el('mat-tpl-lbl')) el('mat-tpl-lbl').textContent = `Save as monthly template for ${toAcc}`;
     const tpls = (Store.data.settings && Store.data.settings.transferTemplates) || {};
-    if (this.allocCtx && this.allocCtx.src === 'review' && Array.isArray(tpls[toAcc]) && tpls[toAcc].length) {
+    if (this.allocCtx && this.allocCtx.src === 'review' && this.allocCtx.mode !== 'expense' && Array.isArray(tpls[toAcc]) && tpls[toAcc].length) {
       el('mat-rows').innerHTML = '';
       tpls[toAcc].forEach(r => this.addAllocRow(r.type, r.catVal, r.label, r.amount));
       this.updateAllocSum();
       UI.toast(`Loaded saved template for ${toAcc}`);
     }
   },
-  renderAllocChips() {
+  renderAllocChips(mode = 'transfer') {
+    if (mode === 'expense') {
+      const expCats = this._allocExpCats().slice(0, 8);
+      if (el('mat-chips')) el('mat-chips').innerHTML = expCats.map(c => `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Expense',${escJs(c)},'','')">+ ${esc(c)}</button>`).join('');
+      return;
+    }
     const rds = (Store.data.rds || []).filter(r => Ledger.rdStats(r).remMonths > 0);
     const chips = [
       ...rds.map(r => `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings',${escJs('rd:'+r.id)},${escJs(r.name)},${Number(r.amount)||0})">+ ${esc(r.name)}</button>`),
@@ -2881,17 +2912,18 @@ const Modals = {
     const cats = this._allocExpCats();
     return cats.map(c => `<option value="${esc(c)}"${c===selected?' selected':''}>${esc(c)}</option>`).join('');
   },
-  addAllocRow(type = 'Savings', catVal = '', label = '', amount = '') {
+  addAllocRow(type = '', catVal = '', label = '', amount = '') {
+    const tp = type || ((this.allocCtx && this.allocCtx.mode === 'expense') ? 'Expense' : 'Savings');
     const row = document.createElement('div');
     row.className = 'mat-row';
-    const defCat = catVal || (type === 'Savings' ? 'sav:APY' : (this._allocExpCats()[0] || 'Home'));
-    const defLbl = label || (type === 'Savings' ? (defCat.startsWith('rd:') ? ((Store.data.rds.find(r => r.id === defCat.slice(3)) || {}).name || '') : defCat.replace(/^sav:/,'')) : '');
+    const defCat = catVal || (tp === 'Savings' ? 'sav:APY' : (this._allocExpCats()[0] || 'Home'));
+    const defLbl = label || (tp === 'Savings' ? (defCat.startsWith('rd:') ? ((Store.data.rds.find(r => r.id === defCat.slice(3)) || {}).name || '') : defCat.replace(/^sav:/,'')) : '');
     row.innerHTML = `
       <select class="mat-type" onchange="Modals.onAllocRowType(this)">
-        <option value="Savings"${type==='Savings'?' selected':''}>Savings</option>
-        <option value="Expense"${type==='Expense'?' selected':''}>Expense</option>
+        <option value="Savings"${tp==='Savings'?' selected':''}>Savings</option>
+        <option value="Expense"${tp==='Expense'?' selected':''}>Expense</option>
       </select>
-      <select class="mat-cat" onchange="Modals.onAllocRowCat(this)">${this._buildAllocCatOpts(type, defCat)}</select>
+      <select class="mat-cat" onchange="Modals.onAllocRowCat(this)">${this._buildAllocCatOpts(tp, defCat)}</select>
       <input type="text" class="mat-lbl" placeholder="Label (e.g. APY / Maintenance)" value="${esc(defLbl)}">
       <input type="number" class="mat-amt" min="0" step="0.01" placeholder="₹" value="${esc(amount)}" oninput="Modals.updateAllocSum()" onkeydown="Modals.onRepeatKey(event,'alloc')">
       <button type="button" class="act-btn del" onclick="this.parentElement.remove();Modals.updateAllocSum()" aria-label="Remove">&times;</button>`;
@@ -2929,21 +2961,30 @@ const Modals = {
     const tot = Number(this.allocCtx.amount) || 0;
     const used = [...document.querySelectorAll('#mat-rows .mat-amt')].reduce((s, i) => s + (parseFloat(i.value) || 0), 0);
     const rem = Math.round((tot - used) * 100) / 100;
+    const isExp = this.allocCtx.mode === 'expense';
     const toAcc = el('mat-to').value || 'Account';
+    const remLbl = isExp
+      ? `Remaining → ${esc(this.allocCtx.origCat || 'Shopping')}: ${UI.mask(UI.inr(rem))}`
+      : `Stays in ${esc(toAcc)}: ${UI.mask(UI.inr(rem))}`;
     el('mat-sum').innerHTML = rem >= 0
-      ? `<span>Allocated: <strong class="tnum">${UI.mask(UI.inr(used))}</strong> / ${UI.mask(UI.inr(tot))}</span><span style="color:var(--emerald);font-weight:700">Stays in ${esc(toAcc)}: ${UI.mask(UI.inr(rem))}</span>`
+      ? `<span>Allocated: <strong class="tnum">${UI.mask(UI.inr(used))}</strong> / ${UI.mask(UI.inr(tot))}</span><span style="color:var(--emerald);font-weight:700">${remLbl}</span>`
       : `<span>Allocated: <strong class="tnum" style="color:var(--rose)">${UI.mask(UI.inr(used))}</strong> / ${UI.mask(UI.inr(tot))}</span><span style="color:var(--rose);font-weight:700">Over by ${UI.mask(UI.inr(-rem))}</span>`;
   },
   renderReviewInbox() {
     const list = Store.data.pendingGmail || [];
     el('rev-sub').textContent = `${list.length} staged Gmail alert(s) — verify, save rule, or skip forever`;
-    const cats = [...new Set([...Ledger.effectiveBudgets(Store.year, Store.month).map(b => b.category), ...Object.keys(BASE_SUBS).filter(c => !['Income','Savings','Transfer'].includes(c))])];
-    const allVias = [...Store.data.accounts.map(a => a.id), ...Store.data.creditCards.map(c => c.name)];
+    const cats = [...new Set([...Ledger.effectiveBudgets(Store.year, Store.month).filter(b => !b.isSavings).map(b => b.category), ...Object.keys(BASE_SUBS).filter(c => !['Income','Savings','Transfer'].includes(c))])];
+    const savCats = [...new Set(['Savings', 'Investments', 'Reserve', ...(Store.data.budgets || []).filter(b => b.isSavings).map(b => b.category)])];
+    const bankIds = Store.data.accounts.map(a => a.id);
+    const allVias = [...bankIds, ...Store.data.creditCards.map(c => c.name)];
     el('rev-list').innerHTML = list.length ? list.map(it => {
-      const catOpts = (it.type === 'Income' ? ['Income'] : it.type === 'Savings' ? ['Savings'] : it.type === 'Transfer' ? ['Transfer'] : cats)
-        .map(c => `<option value="${esc(c)}"${c===it.category?' selected':''}>${esc(c)}</option>`).join('');
+      const catChoices = it.type === 'Income' ? ['Income'] : it.type === 'Savings' ? savCats : it.type === 'Transfer' ? ['Transfer'] : cats;
+      const catOpts = catChoices.map(c => `<option value="${esc(c)}"${c===it.category?' selected':''}>${esc(c)}</option>`).join('');
       const viaOpts = allVias.map(v => `<option value="${esc(v)}"${v===it.via?' selected':''}>${esc(v)}</option>`).join('');
       const toOpts = `<option value="">To Account / Card...</option>` + allVias.filter(v => v !== it.via).map(v => `<option value="${esc(v)}"${v===it.to?' selected':''}>${esc(v)}</option>`).join('');
+      const savToOpts = `<option value="">External Scheme (APY / SSY / PPF / RD)</option>` + bankIds.filter(v => v !== it.via).map(v => `<option value="${esc(v)}"${v===it.to?' selected':''}>${esc(v)}</option>`).join('');
+      const isCCDest = it.type === 'Transfer' && Store.data.creditCards.some(c => c.name === it.to);
+      const canSplit = (it.type === 'Transfer' && !isCCDest) || it.type === 'Savings' || it.type === 'Expense';
       const cCls = it.confidence === 'high' ? 't-ok' : it.confidence === 'low' ? 't-over' : 't-warn';
       return `<div class="rev-card ${esc(it.confidence||'medium')}" data-rid="${esc(it.id)}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
@@ -2960,13 +3001,14 @@ const Modals = {
           ${it.type === 'Transfer'
             ? `<select class="rv-to" onchange="Actions.updateReviewField(${escJs(it.id)},'to',this.value);Modals.renderReviewInbox()">${toOpts}</select>`
             : `<select class="rv-cat" onchange="Actions.updateReviewField(${escJs(it.id)},'category',this.value)">${catOpts}</select>`}
-          <select class="rv-via" onchange="Actions.updateReviewField(${escJs(it.id)},'via',this.value);${it.type==='Transfer'?'Modals.renderReviewInbox()':''}">${viaOpts}</select>
-          <input type="text" class="rv-sub" value="${esc(it.subCategory||'')}" placeholder="${it.type==='Transfer'?'CC Bill / Account Transfer':'SubCategory'}" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">
+          <select class="rv-via" onchange="Actions.updateReviewField(${escJs(it.id)},'via',this.value);${(it.type==='Transfer'||it.type==='Savings')?'Modals.renderReviewInbox()':''}">${viaOpts}</select>
+          <input type="text" class="rv-sub" value="${esc(it.subCategory||'')}" placeholder="${it.type==='Transfer'?'CC Bill / Account Transfer':it.type==='Savings'?'Emergency Fund / APY / RD':'SubCategory'}" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">
         </div>
+        ${it.type === 'Savings' ? `<div class="rev-sav-to"><span>To Account</span><select class="rv-to" onchange="Actions.updateReviewField(${escJs(it.id)},'to',this.value)">${savToOpts}</select></div>` : ''}
         <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap">
           <button class="btn btn-ghost btn-xs" onclick="Actions.skipReviewItem(${escJs(it.id)})">Skip Forever</button>
           ${it.type === 'Expense' && Number(it.amount) >= 1000 ? `<button class="btn btn-ghost btn-xs" style="border-color:var(--amber);color:var(--amber)" onclick="Modals.openConvertToEmi('review',${escJs(it.id)})">Convert to EMI</button>` : ''}
-          ${it.type === 'Transfer' && !Store.data.creditCards.some(c => c.name === it.to) ? `<button class="btn btn-ghost btn-xs" style="border-color:var(--accent);color:var(--accent)" onclick="Modals.openAllocTransfer('review',${escJs(it.id)})">Split &amp; Approve</button>` : ''}
+          ${canSplit ? `<button class="btn btn-ghost btn-xs" style="border-color:var(--accent);color:var(--accent)" onclick="Modals.openAllocTransfer('review',${escJs(it.id)})">Split &amp; Approve</button>` : ''}
           <button class="btn btn-primary btn-xs" onclick="Actions.approveReviewItem(${escJs(it.id)})">Approve</button>
         </div>
       </div>`;
@@ -4541,8 +4583,9 @@ const Actions = {
   applyAllocTransfer() {
     const ctx = Modals.allocCtx;
     if (!ctx) return;
-    const toAcc = el('mat-to').value;
-    if (!toAcc || toAcc === ctx.from) { UI.toast('Pick a valid destination account', 'err'); return; }
+    const isExpMode = ctx.mode === 'expense';
+    const toAcc = isExpMode ? '' : el('mat-to').value;
+    if (!isExpMode && (!toAcc || toAcc === ctx.from)) { UI.toast('Pick a valid destination account', 'err'); return; }
     const rows = [...document.querySelectorAll('#mat-rows .mat-row')].map(row => {
       const type = row.querySelector('.mat-type').value;
       const catVal = row.querySelector('.mat-cat').value;
@@ -4550,13 +4593,76 @@ const Actions = {
       const amount = parseFloat(row.querySelector('.mat-amt').value) || 0;
       return { type, catVal, label, amount };
     }).filter(r => r.amount > 0);
-    if (!rows.length) { UI.toast('Enter at least one allocation amount', 'err'); return; }
+    if (!rows.length) { UI.toast('Enter at least one split amount', 'err'); return; }
     const used = rows.reduce((s, r) => s + r.amount, 0);
-    if (used > ctx.amount + 0.01) { UI.toast('Split total cannot exceed transfer amount', 'err'); return; }
+    if (used > ctx.amount + 0.01) { UI.toast('Split total cannot exceed transaction amount', 'err'); return; }
 
-    let parent, labelGmail = null;
     const ts = Date.now();
     const gid = 'AG_' + ts;
+    const rem = Math.max(0, Math.round((ctx.amount - used) * 100) / 100);
+
+    if (isExpMode) {
+      let orig = null, labelGmail = null;
+      if (ctx.src === 'review') {
+        const idx = (Store.data.pendingGmail || []).findIndex(x => x.id === ctx.id);
+        if (idx < 0) { UI.toast('Staged alert not found', 'err'); Modals.close('m-alloc-tr'); return; }
+        orig = Store.data.pendingGmail.splice(idx, 1)[0];
+        labelGmail = () => {
+          if (IS_GAS && orig.gmailMsgId) {
+            google.script.run.withFailureHandler(err => console.warn('markGmailImported failed:', err)).markGmailImported([orig.gmailMsgId]);
+          }
+        };
+      } else {
+        const idx = Store.data.transactions.findIndex(x => x.id === ctx.id);
+        if (idx < 0) { Modals.close('m-alloc-tr'); return; }
+        orig = Store.data.transactions.splice(idx, 1)[0];
+      }
+      const splitRows = rows.map((r, i) => {
+        const isRD = r.type === 'Savings' && r.catVal.startsWith('rd:');
+        const rd = isRD ? Store.data.rds.find(x => x.id === r.catVal.slice(3)) : null;
+        const subName = r.label || (rd ? rd.name : (r.type === 'Savings' ? r.catVal.replace(/^sav:/, '') : ''));
+        const isResFlag = !!(rd && rd.isReserve) || /reserve|maintenance/i.test(subName);
+        return {
+          id: 'T_SP_' + ts + '_' + i,
+          date: orig.date, ts: ts + i + 1, time: orig.time || '',
+          type: r.type,
+          category: r.type === 'Savings' ? (isResFlag ? 'Reserve' : (/^(apy|ssy|ppf|nps|sip|mf)/i.test(subName) ? 'Investments' : 'Savings')) : r.catVal,
+          subCategory: subName,
+          via: orig.via,
+          to: (rd && rd.to && rd.to !== orig.via) ? rd.to : '',
+          amount: Math.round(r.amount * 100) / 100,
+          note: `${subName || r.catVal}${orig.note ? ' · ' + orig.note : ''}`,
+          isReserve: isResFlag,
+          loanId: '',
+          rdId: rd ? rd.id : '',
+          gmailMsgId: i === 0 ? (orig.gmailMsgId || '') : '',
+          allocGroupId: gid
+        };
+      });
+      if (rem > 0.01) {
+        splitRows.push({
+          id: 'T_SP_' + ts + '_REM',
+          date: orig.date, ts: ts + splitRows.length + 1, time: orig.time || '',
+          type: 'Expense',
+          category: ctx.origCat || 'Shopping',
+          subCategory: ctx.origSub || 'Remainder',
+          via: orig.via, to: '',
+          amount: rem,
+          note: orig.note ? `Remainder · ${orig.note}` : 'Split remainder',
+          loanId: '', rdId: '', gmailMsgId: '', allocGroupId: gid
+        });
+      }
+      Store.data.transactions.push(...splitRows);
+      Modals.allocCtx = null;
+      Store.save(true, false, labelGmail);
+      Modals.close('m-alloc-tr');
+      if (ctx.src === 'review') Modals.renderReviewInbox();
+      App.render();
+      UI.toast(`Split into ${splitRows.length} item(s)${rem > 0.01 ? ' (incl. ' + UI.mask(UI.inr(rem)) + ' remainder)' : ''}`);
+      return;
+    }
+
+    let parent, labelGmail = null;
     if (ctx.src === 'review') {
       const idx = (Store.data.pendingGmail || []).findIndex(x => x.id === ctx.id);
       if (idx < 0) { UI.toast('Staged alert not found', 'err'); Modals.close('m-alloc-tr'); return; }
@@ -4617,7 +4723,6 @@ const Actions = {
     Modals.close('m-alloc-tr');
     if (ctx.src === 'review') Modals.renderReviewInbox();
     App.render();
-    const rem = Math.max(0, Math.round((ctx.amount - used) * 100) / 100);
     const cyc = Ledger.cycle(Store.year, Store.month);
     const outsideCyc = parent.date && (parent.date < cyc.start || parent.date > cyc.end);
     UI.toast(`Split into ${children.length} item(s)${rem > 0 ? ' · ' + UI.mask(UI.inr(rem)) + ' stays in ' + toAcc : ''}${outsideCyc ? ' · Logged on ' + DateUtil.pretty(parent.date) : ''}`);
@@ -4664,21 +4769,24 @@ const Actions = {
     if (!it) return;
     it[field] = val;
     if (field === 'type') {
-      it.category = val === 'Income' ? 'Income' : val === 'Savings' ? 'Savings' : val === 'Transfer' ? 'Transfer' : (Store.data.budgets[0] ? Store.data.budgets[0].category : 'Shopping');
+      const defExp = (Store.data.budgets.find(b => !b.isSavings) || {}).category || 'Shopping';
+      it.category = val === 'Income' ? 'Income' : val === 'Savings' ? 'Savings' : val === 'Transfer' ? 'Transfer' : defExp;
       if (val === 'Transfer' && !it.subCategory) it.subCategory = 'Account Transfer';
+      if (val === 'Income' || val === 'Expense') it.to = '';
+      if (val === 'Savings' && it.to && !Store.data.accounts.some(a => a.id === it.to && a.id !== it.via)) it.to = '';
     }
     if (field === 'to' && it.type === 'Transfer') {
       const isCC = Store.data.creditCards.some(c => c.name === val);
       it.subCategory = isCC ? 'CC Bill Settlement' : (it.subCategory === 'CC Bill Settlement' ? 'Account Transfer' : (it.subCategory || 'Account Transfer'));
     }
-    if (field === 'via' && it.type === 'Transfer' && it.to === val) it.to = '';
+    if (field === 'via' && (it.type === 'Transfer' || it.type === 'Savings') && it.to === val) it.to = '';
     Store.save();
   },
   approveReviewItem(id) {
     const idx = (Store.data.pendingGmail || []).findIndex(x => x.id === id);
     if (idx < 0) return;
     const it = Store.data.pendingGmail.splice(idx, 1)[0];
-    const clean = { id: it.id, date: it.date, ts: it.ts || Date.now(), time: it.time || '', type: it.type, category: it.category, subCategory: it.subCategory || '', via: it.via, to: it.to || '', amount: Number(it.amount) || 0, note: it.note || '', loanId: it.loanId || '', rdId: it.rdId || '', gmailMsgId: it.gmailMsgId || '' };
+    const clean = { id: it.id, date: it.date, ts: it.ts || Date.now(), time: it.time || '', type: it.type, category: it.category, subCategory: it.subCategory || '', via: it.via, to: it.to || '', amount: Number(it.amount) || 0, note: it.note || '', isReserve: it.category === 'Reserve' || !!it.isReserve, loanId: it.loanId || '', rdId: it.rdId || '', gmailMsgId: it.gmailMsgId || '' };
     Store.data.transactions.push(clean);
     const labelMsg = () => {
       if (IS_GAS && it.gmailMsgId) {
@@ -4704,7 +4812,7 @@ const Actions = {
     const list = Store.data.pendingGmail || [];
     if (!list.length) return;
     const msgIds = list.map(x => x.gmailMsgId).filter(Boolean);
-    list.forEach(it => Store.data.transactions.push({ id: it.id, date: it.date, ts: it.ts || Date.now(), time: it.time || '', type: it.type, category: it.category, subCategory: it.subCategory || '', via: it.via, to: it.to || '', amount: Number(it.amount) || 0, note: it.note || '', loanId: it.loanId || '', rdId: it.rdId || '', gmailMsgId: it.gmailMsgId || '' }));
+    list.forEach(it => Store.data.transactions.push({ id: it.id, date: it.date, ts: it.ts || Date.now(), time: it.time || '', type: it.type, category: it.category, subCategory: it.subCategory || '', via: it.via, to: it.to || '', amount: Number(it.amount) || 0, note: it.note || '', isReserve: it.category === 'Reserve' || !!it.isReserve, loanId: it.loanId || '', rdId: it.rdId || '', gmailMsgId: it.gmailMsgId || '' }));
     Store.data.pendingGmail = [];
     const labelAll = () => {
       if (IS_GAS && msgIds.length) {
@@ -6050,7 +6158,7 @@ const App = {
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '48',
+  APP_BUILD_VER: '49',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })

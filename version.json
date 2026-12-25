@@ -1,4 +1,4 @@
 {
-  "version": "48",
-  "note": "Lock sweep/rollover/reset categories in Leftover selector & compact single-row icon picker drawer"
+  "version": "49",
+  "note": "Restore Split & Approve in Gmail Review Inbox (Transfer, Savings & Expense) and add Destination Account picker for Savings"
 }

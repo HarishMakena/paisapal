@@ -329,7 +329,9 @@ table.compact th{padding:7px 9px}
 .rev-card.low{border-left:3px solid var(--amber)}
 .rev-card.high{border-left:3px solid var(--emerald)}
 .rev-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.rev-grid select,.rev-grid input{padding:5px 7px;border:1px solid var(--border-strong);border-radius:6px;font-size:.75rem;background:var(--card);color:var(--text);min-width:0;width:100%}
+.rev-grid select,.rev-grid input,.rev-sav-to select{padding:5px 7px;border:1px solid var(--border-strong);border-radius:6px;font-size:.75rem;background:var(--card);color:var(--text);min-width:0;width:100%}
+.rev-sav-to{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;background:rgba(13,148,136,.07);border:1px dashed rgba(13,148,136,.32)}
+.rev-sav-to>span{font-size:.69rem;font-weight:700;color:#0d9488;white-space:nowrap;flex-shrink:0}
 .rule-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:var(--surface);border:1px solid var(--border);font-size:.78rem;margin-bottom:6px}
 .wf-bar{height:10px;border-radius:99px;overflow:hidden;display:flex;background:var(--surface-2);margin:8px 0 6px}
 .wf-leg{display:flex;gap:10px;flex-wrap:wrap;font-size:.71rem;color:var(--muted)}
