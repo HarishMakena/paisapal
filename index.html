@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=52"></script>
-<script src="cloud-api.js?v=52"></script>
-<link rel="stylesheet" href="styles.css?v=52">
+<script src="config.js?v=54"></script>
+<script src="cloud-api.js?v=54"></script>
+<link rel="stylesheet" href="styles.css?v=54">
 </head>
 <body>
 
@@ -167,7 +167,7 @@
 
       <!-- Row 1: Compact 4-KPI Strip (per-card eye toggle; anchored at top) -->
       <div class="kpi-strip">
-        <div class="ks-card primary" id="ks-safe" onclick="Router.go('budget')">
+        <div class="ks-card primary" id="ks-safe" onclick="Modals.openDrill('safe')">
           <div class="ks-top">
             <span class="ks-lbl">Safe to Spend</span>
             <button type="button" class="ks-eye" id="eye-safe" onclick="event.stopPropagation();Actions.toggleKpiMask('safe')" title="Hide/show Safe to Spend" aria-label="Toggle Safe to Spend visibility"></button>
@@ -186,7 +186,7 @@
           <div class="ks-foot"><span id="k-exp-sub">0 expenses</span><span class="ks-pill" id="k-exp-delta">--</span></div>
         </div>
 
-        <div class="ks-card sav-neutral" id="ks-sav" onclick="Router.go('accounts')">
+        <div class="ks-card sav-neutral" id="ks-sav" onclick="Modals.openDrill('savings')">
           <div class="ks-top">
             <span class="ks-lbl">Cycle Savings</span>
             <button type="button" class="ks-eye" id="eye-sav" onclick="event.stopPropagation();Actions.toggleKpiMask('sav')" title="Hide/show Cycle Savings" aria-label="Toggle Cycle Savings visibility"></button>
@@ -195,7 +195,7 @@
           <div class="ks-foot"><span id="k-sav-ytd">YTD ₹0</span><span class="ks-pill dn" id="k-sav-rate">0% net</span></div>
         </div>
 
-        <div class="ks-card" id="ks-dues" onclick="Router.go('accounts')">
+        <div class="ks-card" id="ks-dues" onclick="Modals.openDrill('dues')">
           <div class="ks-top">
             <span class="ks-lbl">Upcoming Dues</span>
             <button type="button" class="ks-eye" id="eye-dues" onclick="event.stopPropagation();Actions.toggleKpiMask('dues')" title="Hide/show Upcoming Dues" aria-label="Toggle Upcoming Dues visibility"></button>
@@ -227,7 +227,7 @@
 
           <div class="bento-sub">
             <div class="card">
-              <div class="card-hdr">
+              <div class="card-hdr" style="margin-bottom:8px">
                 <div><div class="card-title" id="act-card-title">Recent Expenses</div></div>
                 <div style="display:flex;align-items:center;gap:5px">
                   <div class="seg">
@@ -237,11 +237,18 @@
                 </div>
               </div>
               <ul class="top-list" id="dash-top5"></ul>
+              <button type="button" class="act-more-link" onclick="Router.go('transactions',{type:'Expense'})">View all expenses &rarr;</button>
             </div>
 
             <div class="card">
-              <div class="card-hdr"><div><div class="card-title">Category Breakdown</div></div></div>
-              <div class="chart-h donut-h" style="height:245px"><canvas id="ch-cat"></canvas></div>
+              <div class="card-hdr" style="margin-bottom:8px"><div><div class="card-title">Category Breakdown</div></div></div>
+              <div class="donut-split">
+                <div class="donut-wrap">
+                  <canvas id="ch-cat"></canvas>
+                  <div class="donut-center" id="dash-cat-center"></div>
+                </div>
+                <div class="donut-leg" id="dash-cat-leg"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -1038,8 +1045,8 @@
     <div class="m-body">
       <div class="fg" style="margin-bottom:10px"><label>Card Name</label><input type="text" id="mc-name" placeholder="e.g. HDFC CC"></div>
       <div class="f-grid" style="margin-bottom:10px">
-        <div class="fg adv-only"><label>Statement Day (1–28)</label><input type="number" id="mc-stmt" min="1" max="28" value="15"></div>
-        <div class="fg"><label>Due Day (1–28)</label><input type="number" id="mc-due" min="1" max="28" value="7"></div>
+        <div class="fg adv-only"><label>Statement Day (1–31)</label><input type="number" id="mc-stmt" min="1" max="31" value="15"></div>
+        <div class="fg"><label>Due Day (1–31)</label><input type="number" id="mc-due" min="1" max="31" value="7"></div>
         <div class="fg"><label>Credit Limit (&#8377;)</label><input type="number" id="mc-lim" min="0" value="150000"></div>
         <div class="fg adv-only"><label>Last 4 Digits (Gmail)</label><input type="text" id="mc-l4" maxlength="4" placeholder="e.g. 4321"></div>
       </div>
@@ -1059,7 +1066,7 @@
         <div class="fg"><label>Monthly EMI (&#8377;)</label><input type="number" id="ml-emi" min="1" placeholder="12500"></div>
         <div class="fg"><label>Total Tenure (Months)</label><input type="number" id="ml-ten" min="1" value="36"></div>
         <div class="fg"><label>Already Paid (Pre-App)</label><input type="number" id="ml-paid" min="0" value="0"></div>
-        <div class="fg"><label>Due Day (1–28)</label><input type="number" id="ml-day" min="1" max="28" value="10"></div>
+        <div class="fg"><label>Due Day (1–31)</label><input type="number" id="ml-day" min="1" max="31" value="10"></div>
         <div class="fg"><label>Starts From (Month)</label><input type="month" id="ml-start"></div>
         <div class="fg full"><label>Deducted From</label><select id="ml-via"></select></div>
       </div>
@@ -1193,7 +1200,7 @@
         <div class="fg"><label>Total Amount (&#8377;)</label><input type="number" id="te-total" min="1" step="0.01" oninput="Modals.syncEmiPreview()"></div>
         <div class="fg"><label>Tenure (Months)</label><input type="number" id="te-ten" min="2" max="120" value="9" oninput="Modals.syncEmiPreview()"></div>
         <div class="fg"><label>Monthly EMI (&#8377;)</label><input type="number" id="te-emi" min="1" step="0.01" oninput="Modals.syncEmiPreview(true)"></div>
-        <div class="fg"><label>Due Day (1–28)</label><input type="number" id="te-day" min="1" max="28" value="10"></div>
+        <div class="fg"><label>Due Day (1–31)</label><input type="number" id="te-day" min="1" max="31" value="10"></div>
         <div class="fg"><label>1st EMI Month</label><input type="month" id="te-start" onchange="Modals.syncEmiPreview(true)"></div>
         <div class="fg full"><label>Charged To (Card or Bank)</label><select id="te-via"></select></div>
         <div class="fg full"><label>Processing Fee / GST (Optional, &#8377;)</label><input type="number" id="te-fee" min="0" step="0.01" placeholder="0 (logged as a one-time Expense)"></div>
@@ -1372,6 +1379,20 @@
   </div>
 </div>
 
+<!-- 12b. KPI Drill-Down Modal (v54 — Exact Dues, Cycle Savings & Safe-to-Spend breakdown) -->
+<div class="ov" id="m-drill" onclick="if(event.target===this)Modals.close('m-drill')">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:520px">
+    <div class="m-hdr">
+      <div><h3 id="dr-title">Breakdown</h3><p id="dr-sub"></p></div>
+      <button class="m-x" aria-label="Close" onclick="Modals.close('m-drill')">&times;</button>
+    </div>
+    <div class="m-body" id="dr-body" style="padding:14px 16px"></div>
+    <div class="m-foot" id="dr-foot">
+      <button class="btn btn-ghost" onclick="Modals.close('m-drill')">Close</button>
+    </div>
+  </div>
+</div>
+
 <!-- 13. Luxury Minimal Google Sign-In Screen (v32 Web) -->
 <div class="auth-ov" id="auth-screen" role="dialog" aria-modal="true" aria-label="Sign in to PaisaPal">
   <div class="auth-card">
@@ -1402,6 +1423,6 @@
   </div>
 </div>
 
-<script src="app.js?v=52"></script>
+<script src="app.js?v=54"></script>
 </body>
 </html>
