@@ -98,28 +98,42 @@
     });
   }
 
-  async function requestToken(scope, promptMode = 'select_account', hintEmail = '') {
-    if (!hasConfig()) throw new Error('GOOGLE_CLIENT_ID is not set in config.js yet.');
-    await waitForGIS();
-    return new Promise((resolve, reject) => {
-      const client = google.accounts.oauth2.initTokenClient({
-        client_id: CFG().GOOGLE_CLIENT_ID.trim(),
-        scope,
-        prompt: promptMode,
-        hint: hintEmail || undefined,
-        callback: resp => {
-          if (resp.error) { reject(new Error(resp.error_description || resp.error)); return; }
-          state.accessToken = resp.access_token;
-          state.tokenExp = Date.now() + (Number(resp.expires_in) || 3500) * 1000;
-          state.grantedScopes = resp.scope || scope;
-          resolve(resp);
-        },
-        error_callback: err => {
-          reject(new Error((err && (err.message || err.type)) || 'Google sign-in popup was closed.'));
-        }
-      });
-      client.requestAccessToken();
-    });
+  function requestToken(scope, promptMode = 'select_account', hintEmail = '') {
+    if (!hasConfig()) return Promise.reject(new Error('GOOGLE_CLIENT_ID is not set in config.js yet.'));
+    const launch = (resolve, reject) => {
+      try {
+        const cfgObj = {
+          client_id: CFG().GOOGLE_CLIENT_ID.trim(),
+          scope,
+          prompt: promptMode !== undefined ? promptMode : 'select_account',
+          callback: resp => {
+            if (resp.error) { reject(new Error(resp.error_description || resp.error)); return; }
+            state.accessToken = resp.access_token;
+            state.tokenExp = Date.now() + (Number(resp.expires_in) || 3500) * 1000;
+            state.grantedScopes = resp.scope || scope;
+            resolve(resp);
+          },
+          error_callback: err => {
+            const tp = err && err.type;
+            if (tp === 'popup_failed_to_open') {
+              reject(new Error('Sign-in popup was blocked by your mobile browser. Allow popups for this site and tap Sign in again.'));
+            } else {
+              reject(new Error((err && (err.message || tp)) || 'Google sign-in popup was closed.'));
+            }
+          }
+        };
+        if (hintEmail) cfgObj.hint = hintEmail;
+        const client = google.accounts.oauth2.initTokenClient(cfgObj);
+        client.requestAccessToken();
+      } catch (e) {
+        reject(e);
+      }
+    };
+    // Call requestAccessToken() SYNCHRONOUSLY inside tap gesture when GIS is already loaded (critical on mobile!)
+    if (global.google && google.accounts && google.accounts.oauth2) {
+      return new Promise(launch);
+    }
+    return waitForGIS().then(() => new Promise(launch));
   }
 
   async function fetchUserInfo() {
@@ -135,7 +149,9 @@
   }
 
   async function signIn(promptMode = 'select_account', hintEmail = '') {
-    await requestToken(CFG().CORE_SCOPES, promptMode, hintEmail);
+    // Invoke requestToken BEFORE first await so mobile browsers preserve the tap gesture!
+    const tokPromise = requestToken(CFG().CORE_SCOPES, promptMode, hintEmail);
+    await tokPromise;
     state.sheetId = '';
     state.sheetUrl = '';
     state.pinFileId = '';
@@ -147,7 +163,8 @@
   async function ensureGmailScope() {
     if ((state.grantedScopes || '').includes('gmail.modify') && isTokenValid()) return true;
     const merged = CFG().CORE_SCOPES + ' ' + CFG().GMAIL_SCOPE;
-    await requestToken(merged, 'consent', state.user ? state.user.email : '');
+    const tokPromise = requestToken(merged, 'consent', state.user ? state.user.email : '');
+    await tokPromise;
     if (!(state.grantedScopes || '').includes('gmail.modify')) {
       throw new Error('Gmail permission was not granted. Tick the Gmail checkbox in Google\'s popup and try again.');
     }
