@@ -10,8 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=35"></script>
-<script src="cloud-api.js?v=35"></script>
+<script src="config.js?v=37"></script>
+<script src="cloud-api.js?v=37"></script>
 <style>
 /* ==========================================================================
    PAISAPAL v20 — PRIVATE BANKING FINTECH DESIGN SYSTEM
@@ -1033,6 +1033,17 @@ body[data-mode="simple"] .adv-only{display:none!important}
 .bgt-micro.sav{background:rgba(13,148,136,.14);color:#0d9488;border-color:rgba(13,148,136,.32)}
 .mb-sys-note{display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 11px;margin-bottom:11px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--border);font-size:.76rem;color:var(--text-2);line-height:1.4}
 .mb-sys-note-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+/* ===== v36 TRANSFER SPLIT / ALLOCATION MODAL ===== */
+.mat-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+.mat-chip{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);font-size:.72rem;font-weight:600;padding:4px 9px;border-radius:99px;cursor:pointer;transition:.12s}
+.mat-chip:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.mat-rows{display:flex;flex-direction:column;gap:8px;max-height:38vh;overflow-y:auto;padding-right:2px}
+.mat-row{display:grid;grid-template-columns:86px 1.15fr 1fr 86px 26px;gap:6px;align-items:center;padding:7px 8px;border-radius:9px;background:var(--surface);border:1px solid var(--border)}
+.mat-row select,.mat-row input{padding:6px 7px;border:1px solid var(--border-strong);border-radius:7px;background:var(--card);color:var(--text);font-size:.76rem;min-width:0;width:100%}
+.mat-sum{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;padding:9px 11px;border-radius:9px;background:var(--surface);border:1px solid var(--border);font-size:.78rem}
+.alloc-pill{font-size:.63rem;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:5px;background:rgba(13,148,136,.13);color:#0d9488;border:1px solid rgba(13,148,136,.28);cursor:pointer}
+.alloc-pill:hover{background:rgba(13,148,136,.22)}
+@media(max-width:560px){.mat-row{grid-template-columns:1fr 1fr 26px;gap:6px}.mat-row .mat-lbl{grid-column:1 / 3}.mat-row .mat-amt{grid-column:1 / 3}}
 @media(max-width:480px){.ico-grid{grid-template-columns:repeat(6,1fr)}}
 </style>
 </head>
@@ -2089,6 +2100,39 @@ body[data-mode="simple"] .adv-only{display:none!important}
   </div>
 </div>
 
+<!-- 8b. Transfer Split / Allocation Modal (v36 — RD, APY, SSA, Maintenance from Bulk Transfer) -->
+<div class="ov" id="m-alloc-tr" style="z-index:560" onclick="if(event.target===this)Modals.close('m-alloc-tr')">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:560px">
+    <div class="m-hdr">
+      <div><h3 id="mat-title">Split / Allocate Transfer</h3><p id="mat-sub"></p></div>
+      <button class="m-x" aria-label="Close" onclick="Modals.close('m-alloc-tr')">&times;</button>
+    </div>
+    <div class="m-body">
+      <div class="f-grid" style="margin-bottom:8px">
+        <div class="fg"><label>From Account</label><input type="text" id="mat-from" readonly></div>
+        <div class="fg"><label>Destination Account</label><select id="mat-to" onchange="Modals.onAllocToChange()"></select></div>
+      </div>
+      <div style="font-size:.73rem;color:var(--muted);line-height:1.45;margin-bottom:4px">
+        The bulk <strong style="color:var(--text)">Transfer</strong> stays intact so both bank balances match reality. Each item below logs as paid from the destination account — zero double-counting.
+      </div>
+      <div class="mat-chips" id="mat-chips"></div>
+      <div class="mat-rows" id="mat-rows"></div>
+      <div style="margin-top:8px">
+        <button type="button" class="btn btn-ghost btn-xs" onclick="Modals.addAllocRow()">+ Add Item</button>
+      </div>
+      <div class="mat-sum" id="mat-sum"></div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.76rem;color:var(--text-2);cursor:pointer">
+        <input type="checkbox" id="mat-save-tpl" checked>
+        <span id="mat-tpl-lbl">Save as monthly template for this account</span>
+      </label>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" onclick="Modals.close('m-alloc-tr')">Cancel</button>
+      <button class="btn btn-primary" id="mat-apply-btn" onclick="Actions.applyAllocTransfer()">Apply Split</button>
+    </div>
+  </div>
+</div>
+
 <!-- 9. Bank Statement CSV Import Modal -->
 <div class="ov" id="m-csvimp" onclick="if(event.target===this)Modals.close('m-csvimp')">
   <div class="modal" role="dialog" aria-modal="true" style="width:560px">
@@ -2493,6 +2537,7 @@ const Store = {
         cfMode: 'off',
         cfTargets: [],
         sysBudgetMeta: {},
+        transferTemplates: {},
         catViaMap: {},
         theme: (prefs.theme || (this.data && this.data.settings && this.data.settings.theme) || 'light'),
         palette: prefs.palette || 'forest',
@@ -3686,21 +3731,25 @@ const Views = {
     if (el('btnReviewGmail')) el('btnReviewGmail').style.display = pCnt > 0 ? 'inline-flex' : 'none';
     if (el('revCountBadge')) el('revCountBadge').textContent = pCnt;
 
-    // SubCategory side-by-side in single line with icons + clickable #tags + IOU badge
+    // SubCategory side-by-side in single line with icons + clickable #tags + IOU / Split badge
     el('txn-tbody').innerHTML = slice.length ? slice.map(t => {
       const aCls = t.type === 'Income' ? 'amt-i' : t.type === 'Transfer' ? 'amt-t' : 'amt-e';
       const sign = t.type === 'Income' ? '+' : t.type === 'Transfer' ? '⇄ ' : '-';
       const vCls = Store.data.creditCards.some(c => c.name === t.via) ? 't-cc' : t.via === 'Cash' ? 't-cash' : 't-sb';
+      const isBankTr = t.type === 'Transfer' && t.via && !Store.data.creditCards.some(c => c.name === t.to);
+      const allocCnt = isBankTr && t.allocGroupId ? Store.data.transactions.filter(x => x.allocParentId === t.id).length : 0;
+      const allocTag = isBankTr && allocCnt ? ` <button type="button" class="alloc-pill" onclick="event.stopPropagation();Modals.openAllocTransfer('txn',${escJs(t.id)})" title="Edit split allocation">Split (${allocCnt})</button>` : '';
       const iou = t.reimbursable ? ` <span class="tag t-warn">IOU</span><button type="button" class="iou-btn" onclick="event.stopPropagation();Actions.settleIOU(${escJs(t.id)})" title="Mark reimbursed">Settled</button>` : '';
       return `<tr>
         <td style="white-space:nowrap">${DateUtil.pretty(t.date)}${t.time ? `<span class="sub-inline">${esc(t.time)}</span>` : ''}</td>
-        <td><span class="tag ${t.type==='Income'?'t-ok':t.type==='Transfer'?'t-sb':'t-neu'}">${esc(t.type)}</span>${iou}</td>
+        <td><span class="tag ${t.type==='Income'?'t-ok':t.type==='Transfer'?'t-sb':'t-neu'}">${esc(t.type)}</span>${iou}${allocTag}</td>
         <td style="white-space:nowrap"><span class="cat-cell">${UI.catBadge(t.category)}${t.type==='Expense' ? `<strong class="cat-tap" onclick="ColFilter.openQuickCat(event,${escJs(t.id)})" title="Tap to change category">${esc(t.category)}</strong>` : `<strong>${esc(t.category)}</strong>`}${t.subCategory ? `<span class="sub-inline">&middot; ${esc(t.subCategory)}</span>` : ''}</span></td>
         <td><span class="tag ${vCls}">${esc(t.via)}</span></td>
         <td>${t.to ? `<span class="tag t-sb">&rarr; ${esc(t.to)}</span>` : '—'}</td>
         <td class="num ${aCls}">${sign}${UI.mask(UI.inr(t.amount))}</td>
         <td style="color:var(--text-2)">${UI.fmtNoteWithTags(t.note)}</td>
         <td style="white-space:nowrap">
+          ${isBankTr ? `<button class="btn btn-ghost btn-xs" style="margin-right:3px;padding:3px 7px;font-size:.69rem" onclick="Modals.openAllocTransfer('txn',${escJs(t.id)})" title="Split into RD, APY, SSA, Maintenance">${allocCnt ? 'Edit Split' : 'Split'}</button>` : ''}
           <button class="act-btn" onclick="Actions.dupTxn(${escJs(t.id)})" title="Duplicate" aria-label="Duplicate transaction">${ICONS.copy}</button>
           <button class="act-btn" onclick="Modals.openTxn(${escJs(t.id)})" title="Edit" aria-label="Edit transaction">${ICONS.edit}</button>
           <button class="act-btn del" onclick="Actions.delTxn(${escJs(t.id)})" title="Delete" aria-label="Delete transaction">${ICONS.trash}</button>
@@ -3714,10 +3763,12 @@ const Views = {
         const aCls = t.type === 'Income' ? 'amt-i' : t.type === 'Transfer' ? 'amt-t' : 'amt-e';
         const sign = t.type === 'Income' ? '+' : t.type === 'Transfer' ? '⇄ ' : '-';
         const vCls = Store.data.creditCards.some(c => c.name === t.via) ? 't-cc' : t.via === 'Cash' ? 't-cash' : 't-sb';
+        const isBankTr = t.type === 'Transfer' && t.via && !Store.data.creditCards.some(c => c.name === t.to);
+        const allocCnt = isBankTr && t.allocGroupId ? Store.data.transactions.filter(x => x.allocParentId === t.id).length : 0;
         return `<div class="txn-m-card">
           <div class="txn-m-top">
             <div style="min-width:0">
-              <div style="font-size:.86rem;font-weight:700">${UI.catBadge(t.category)}${t.type==='Expense' ? `<span class="cat-tap" onclick="ColFilter.openQuickCat(event,${escJs(t.id)})">${esc(t.category)}</span>` : esc(t.category)}${t.subCategory ? `<span class="sub-inline">&middot; ${esc(t.subCategory)}</span>` : ''}${t.reimbursable?` <span class="tag t-warn">IOU</span><button type="button" class="iou-btn" onclick="event.stopPropagation();Actions.settleIOU(${escJs(t.id)})" title="Mark reimbursed">Settled</button>`:''}</div>
+              <div style="font-size:.86rem;font-weight:700">${UI.catBadge(t.category)}${t.type==='Expense' ? `<span class="cat-tap" onclick="ColFilter.openQuickCat(event,${escJs(t.id)})">${esc(t.category)}</span>` : esc(t.category)}${t.subCategory ? `<span class="sub-inline">&middot; ${esc(t.subCategory)}</span>` : ''}${t.reimbursable?` <span class="tag t-warn">IOU</span><button type="button" class="iou-btn" onclick="event.stopPropagation();Actions.settleIOU(${escJs(t.id)})" title="Mark reimbursed">Settled</button>`:''}${allocCnt?` <button type="button" class="alloc-pill" onclick="event.stopPropagation();Modals.openAllocTransfer('txn',${escJs(t.id)})">Split (${allocCnt})</button>`:''}</div>
               ${t.note ? `<div style="font-size:.74rem;color:var(--text-2);margin-top:2px">${UI.fmtNoteWithTags(t.note)}</div>` : ''}
             </div>
             <strong class="tnum ${aCls}" style="font-size:.94rem;white-space:nowrap">${sign}${UI.mask(UI.inr(t.amount))}</strong>
@@ -3729,6 +3780,7 @@ const Views = {
               ${t.to ? `<span class="tag t-sb">&rarr; ${esc(t.to)}</span>` : ''}
             </div>
             <div style="display:flex;align-items:center;gap:2px">
+              ${isBankTr ? `<button class="btn btn-ghost btn-xs" style="margin-right:2px;padding:3px 7px;font-size:.69rem" onclick="Modals.openAllocTransfer('txn',${escJs(t.id)})">${allocCnt ? 'Edit Split' : 'Split'}</button>` : ''}
               <button class="act-btn" onclick="Actions.dupTxn(${escJs(t.id)})" aria-label="Duplicate">${ICONS.copy}</button>
               <button class="act-btn" onclick="Modals.openTxn(${escJs(t.id)})" aria-label="Edit">${ICONS.edit}</button>
               <button class="act-btn del" onclick="Actions.delTxn(${escJs(t.id)})" aria-label="Delete">${ICONS.trash}</button>
@@ -4660,6 +4712,137 @@ const Modals = {
     this.open('m-event');
   },
   openReviewInbox() { this.renderReviewInbox(); this.open('m-review'); },
+  allocCtx: null,
+  _allocSavOpts() {
+    const rds = (Store.data.rds || []).filter(r => Ledger.rdStats(r).remMonths > 0).map(r => ({ val: 'rd:' + r.id, lbl: `${r.name} (RD)`, name: r.name, amt: Number(r.amount) || 0, rdId: r.id }));
+    const std = ['APY', 'SSA', 'PPF', 'NPS', 'FD', 'MF / SIP', 'Emergency Fund', 'Other Savings'].map(n => ({ val: 'sav:' + n, lbl: n, name: n, amt: 0, rdId: '' }));
+    return [...rds, ...std];
+  },
+  _allocExpCats() {
+    return [...new Set([...Ledger.effectiveBudgets(Store.year, Store.month).filter(b => !b.isSavings).map(b => b.category), ...Object.keys(BASE_SUBS).filter(c => !['Income','Savings','Transfer'].includes(c))])];
+  },
+  openAllocTransfer(src, id) {
+    const item = src === 'review'
+      ? (Store.data.pendingGmail || []).find(x => x.id === id)
+      : Store.data.transactions.find(x => x.id === id);
+    if (!item) { UI.toast('Transfer not found', 'err'); return; }
+    const bIds = Store.data.accounts.map(a => a.id);
+    const destChoices = bIds.filter(a => a !== item.via);
+    if (!destChoices.length) { UI.toast('Add your destination savings account in Accounts first', 'err'); return; }
+    const toDef = (item.to && destChoices.includes(item.to)) ? item.to : destChoices[0];
+    this.allocCtx = { src, id, from: item.via, amount: Number(item.amount) || 0, date: item.date };
+    el('mat-title').textContent = src === 'review' ? 'Split & Approve Transfer' : 'Split / Allocate Transfer';
+    el('mat-sub').textContent = `${UI.mask(UI.inr(item.amount))} · ${DateUtil.pretty(item.date)}${item.note ? ' · ' + item.note.slice(0, 42) : ''}`;
+    el('mat-from').value = item.via;
+    el('mat-to').innerHTML = destChoices.map(v => `<option value="${esc(v)}"${v===toDef?' selected':''}>${esc(v)}</option>`).join('');
+    el('mat-apply-btn').textContent = src === 'review' ? 'Approve & Split' : 'Apply Split';
+    el('mat-tpl-lbl').textContent = `Save as monthly template for ${toDef}`;
+    el('mat-save-tpl').checked = true;
+    this.renderAllocChips();
+    el('mat-rows').innerHTML = '';
+
+    // Preload existing linked splits if re-editing, else saved template for destination account, else starter rows
+    const existing = src === 'txn' ? Store.data.transactions.filter(x => x.allocParentId === item.id) : [];
+    const tpls = (Store.data.settings && Store.data.settings.transferTemplates) || {};
+    if (existing.length) {
+      existing.forEach(c => {
+        const catVal = c.type === 'Savings' ? (c.rdId ? 'rd:' + c.rdId : 'sav:' + (c.subCategory || 'Other Savings')) : c.category;
+        this.addAllocRow(c.type, catVal, c.subCategory || '', c.amount);
+      });
+    } else if (Array.isArray(tpls[toDef]) && tpls[toDef].length) {
+      tpls[toDef].forEach(r => this.addAllocRow(r.type, r.catVal, r.label, r.amount));
+    } else {
+      const rds = (Store.data.rds || []).filter(r => Ledger.rdStats(r).remMonths > 0);
+      if (rds.length) rds.forEach(r => this.addAllocRow('Savings', 'rd:' + r.id, r.name, Number(r.amount) || ''));
+      else this.addAllocRow('Savings', 'sav:APY', 'APY', '');
+    }
+    this.updateAllocSum();
+    this.open('m-alloc-tr');
+  },
+  onAllocToChange() {
+    const toAcc = el('mat-to').value;
+    if (el('mat-tpl-lbl')) el('mat-tpl-lbl').textContent = `Save as monthly template for ${toAcc}`;
+    const tpls = (Store.data.settings && Store.data.settings.transferTemplates) || {};
+    if (this.allocCtx && this.allocCtx.src === 'review' && Array.isArray(tpls[toAcc]) && tpls[toAcc].length) {
+      el('mat-rows').innerHTML = '';
+      tpls[toAcc].forEach(r => this.addAllocRow(r.type, r.catVal, r.label, r.amount));
+      this.updateAllocSum();
+      UI.toast(`Loaded saved template for ${toAcc}`);
+    }
+  },
+  renderAllocChips() {
+    const rds = (Store.data.rds || []).filter(r => Ledger.rdStats(r).remMonths > 0);
+    const chips = [
+      ...rds.map(r => `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings',${escJs('rd:'+r.id)},${escJs(r.name)},${Number(r.amount)||0})">+ ${esc(r.name)}</button>`),
+      `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:APY','APY','')">+ APY</button>`,
+      `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:SSA','SSA','')">+ SSA</button>`,
+      `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Savings','sav:PPF','PPF','')">+ PPF</button>`,
+      `<button type="button" class="mat-chip" onclick="Modals.addAllocRow('Expense','Home','Maintenance','')">+ Maintenance</button>`
+    ];
+    if (el('mat-chips')) el('mat-chips').innerHTML = chips.join('');
+  },
+  _buildAllocCatOpts(type, selected = '') {
+    if (type === 'Savings') {
+      const opts = this._allocSavOpts();
+      const hasSel = opts.some(o => o.val === selected);
+      return opts.map(o => `<option value="${esc(o.val)}"${o.val===selected?' selected':''}>${esc(o.lbl)}</option>`).join('') + (!hasSel && selected ? `<option value="${esc(selected)}" selected>${esc(selected.replace(/^sav:/,''))}</option>` : '');
+    }
+    const cats = this._allocExpCats();
+    return cats.map(c => `<option value="${esc(c)}"${c===selected?' selected':''}>${esc(c)}</option>`).join('');
+  },
+  addAllocRow(type = 'Savings', catVal = '', label = '', amount = '') {
+    const row = document.createElement('div');
+    row.className = 'mat-row';
+    const defCat = catVal || (type === 'Savings' ? 'sav:APY' : (this._allocExpCats()[0] || 'Home'));
+    const defLbl = label || (type === 'Savings' ? (defCat.startsWith('rd:') ? ((Store.data.rds.find(r => r.id === defCat.slice(3)) || {}).name || '') : defCat.replace(/^sav:/,'')) : '');
+    row.innerHTML = `
+      <select class="mat-type" onchange="Modals.onAllocRowType(this)">
+        <option value="Savings"${type==='Savings'?' selected':''}>Savings</option>
+        <option value="Expense"${type==='Expense'?' selected':''}>Expense</option>
+      </select>
+      <select class="mat-cat" onchange="Modals.onAllocRowCat(this)">${this._buildAllocCatOpts(type, defCat)}</select>
+      <input type="text" class="mat-lbl" placeholder="Label (e.g. APY / Maintenance)" value="${esc(defLbl)}">
+      <input type="number" class="mat-amt" min="0" step="0.01" placeholder="₹" value="${esc(amount)}" oninput="Modals.updateAllocSum()">
+      <button type="button" class="act-btn del" onclick="this.parentElement.remove();Modals.updateAllocSum()" aria-label="Remove">&times;</button>`;
+    el('mat-rows').appendChild(row);
+    this.updateAllocSum();
+  },
+  onAllocRowType(sel) {
+    const row = sel.closest('.mat-row');
+    const tp = sel.value;
+    const catSel = row.querySelector('.mat-cat');
+    catSel.innerHTML = this._buildAllocCatOpts(tp);
+    this.onAllocRowCat(catSel);
+  },
+  onAllocRowCat(sel) {
+    const row = sel.closest('.mat-row');
+    const tp = row.querySelector('.mat-type').value;
+    const val = sel.value;
+    const lblInp = row.querySelector('.mat-lbl');
+    const amtInp = row.querySelector('.mat-amt');
+    if (tp === 'Savings') {
+      if (val.startsWith('rd:')) {
+        const rd = Store.data.rds.find(r => r.id === val.slice(3));
+        if (rd) {
+          lblInp.value = rd.name;
+          if (!amtInp.value) amtInp.value = Number(rd.amount) || '';
+        }
+      } else {
+        lblInp.value = val.replace(/^sav:/, '');
+      }
+    }
+    this.updateAllocSum();
+  },
+  updateAllocSum() {
+    if (!this.allocCtx) return;
+    const tot = Number(this.allocCtx.amount) || 0;
+    const used = [...document.querySelectorAll('#mat-rows .mat-amt')].reduce((s, i) => s + (parseFloat(i.value) || 0), 0);
+    const rem = Math.round((tot - used) * 100) / 100;
+    const toAcc = el('mat-to').value || 'Account';
+    el('mat-sum').innerHTML = rem >= 0
+      ? `<span>Allocated: <strong class="tnum">${UI.mask(UI.inr(used))}</strong> / ${UI.mask(UI.inr(tot))}</span><span style="color:var(--emerald);font-weight:700">Stays in ${esc(toAcc)}: ${UI.mask(UI.inr(rem))}</span>`
+      : `<span>Allocated: <strong class="tnum" style="color:var(--rose)">${UI.mask(UI.inr(used))}</strong> / ${UI.mask(UI.inr(tot))}</span><span style="color:var(--rose);font-weight:700">Over by ${UI.mask(UI.inr(-rem))}</span>`;
+  },
   renderReviewInbox() {
     const list = Store.data.pendingGmail || [];
     el('rev-sub').textContent = `${list.length} staged Gmail alert(s) — verify, save rule, or skip forever`;
@@ -4669,6 +4852,7 @@ const Modals = {
       const catOpts = (it.type === 'Income' ? ['Income'] : it.type === 'Savings' ? ['Savings'] : it.type === 'Transfer' ? ['Transfer'] : cats)
         .map(c => `<option value="${esc(c)}"${c===it.category?' selected':''}>${esc(c)}</option>`).join('');
       const viaOpts = allVias.map(v => `<option value="${esc(v)}"${v===it.via?' selected':''}>${esc(v)}</option>`).join('');
+      const toOpts = `<option value="">To Account / Card...</option>` + allVias.filter(v => v !== it.via).map(v => `<option value="${esc(v)}"${v===it.to?' selected':''}>${esc(v)}</option>`).join('');
       const cCls = it.confidence === 'high' ? 't-ok' : it.confidence === 'low' ? 't-over' : 't-warn';
       return `<div class="rev-card ${esc(it.confidence||'medium')}" data-rid="${esc(it.id)}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
@@ -4682,12 +4866,15 @@ const Modals = {
           <select class="rv-type" onchange="Actions.updateReviewField(${escJs(it.id)},'type',this.value);Modals.renderReviewInbox()">
             ${['Expense','Income','Savings','Transfer'].map(tp => `<option value="${tp}"${tp===it.type?' selected':''}>${tp}</option>`).join('')}
           </select>
-          <select class="rv-cat" onchange="Actions.updateReviewField(${escJs(it.id)},'category',this.value)">${catOpts}</select>
-          <select class="rv-via" onchange="Actions.updateReviewField(${escJs(it.id)},'via',this.value)">${viaOpts}</select>
-          <input type="text" class="rv-sub" value="${esc(it.subCategory||'')}" placeholder="SubCategory" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">
+          ${it.type === 'Transfer'
+            ? `<select class="rv-to" onchange="Actions.updateReviewField(${escJs(it.id)},'to',this.value);Modals.renderReviewInbox()">${toOpts}</select>`
+            : `<select class="rv-cat" onchange="Actions.updateReviewField(${escJs(it.id)},'category',this.value)">${catOpts}</select>`}
+          <select class="rv-via" onchange="Actions.updateReviewField(${escJs(it.id)},'via',this.value);${it.type==='Transfer'?'Modals.renderReviewInbox()':''}">${viaOpts}</select>
+          <input type="text" class="rv-sub" value="${esc(it.subCategory||'')}" placeholder="${it.type==='Transfer'?'CC Bill / Account Transfer':'SubCategory'}" onchange="Actions.updateReviewField(${escJs(it.id)},'subCategory',this.value)">
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:6px">
+        <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap">
           <button class="btn btn-ghost btn-xs" onclick="Actions.skipReviewItem(${escJs(it.id)})">Skip Forever</button>
+          ${it.type === 'Transfer' && !Store.data.creditCards.some(c => c.name === it.to) ? `<button class="btn btn-ghost btn-xs" style="border-color:var(--accent);color:var(--accent)" onclick="Modals.openAllocTransfer('review',${escJs(it.id)})">Split &amp; Approve</button>` : ''}
           <button class="btn btn-primary btn-xs" onclick="Actions.approveReviewItem(${escJs(it.id)})">Approve</button>
         </div>
       </div>`;
@@ -6122,20 +6309,112 @@ const Actions = {
   },
   delTxn(id) {
     const idx = Store.data.transactions.findIndex(x => x.id === id); if (idx < 0) return;
-    Store.undoItem = Store.data.transactions.splice(idx, 1)[0];
+    const target = Store.data.transactions.splice(idx, 1)[0];
+    const children = target.allocGroupId ? Store.data.transactions.filter(x => x.allocParentId === target.id) : [];
+    if (children.length) {
+      Store.data.transactions = Store.data.transactions.filter(x => x.allocParentId !== target.id);
+    }
+    Store.undoItem = target;
+    Store.undoChildren = children;
     // Tombstone deleted Gmail messages so future syncs don't re-import them
     if (Store.undoItem.gmailMsgId && !Store.data.ignoredGmailIds.includes(Store.undoItem.gmailMsgId)) {
       Store.data.ignoredGmailIds.push(Store.undoItem.gmailMsgId);
     }
     Store.save(); App.render();
-    UI.toast(`Deleted ${Store.undoItem.category} (${UI.mask(UI.inr(Store.undoItem.amount))})`, 'ok', true);
+    UI.toast(children.length
+      ? `Deleted Transfer & ${children.length} split item(s)`
+      : `Deleted ${Store.undoItem.category} (${UI.mask(UI.inr(Store.undoItem.amount))})`, 'ok', true);
   },
   undoLast() {
     if (!Store.undoItem) return;
     if (Store.undoItem.gmailMsgId) {
       Store.data.ignoredGmailIds = Store.data.ignoredGmailIds.filter(id => id !== Store.undoItem.gmailMsgId);
     }
-    Store.data.transactions.push(Store.undoItem); Store.undoItem = null; Store.save(); App.render(); UI.toast('Restored');
+    Store.data.transactions.push(Store.undoItem);
+    if (Array.isArray(Store.undoChildren) && Store.undoChildren.length) {
+      Store.data.transactions.push(...Store.undoChildren);
+    }
+    Store.undoItem = null; Store.undoChildren = []; Store.save(); App.render(); UI.toast('Restored');
+  },
+  applyAllocTransfer() {
+    const ctx = Modals.allocCtx;
+    if (!ctx) return;
+    const toAcc = el('mat-to').value;
+    if (!toAcc || toAcc === ctx.from) { UI.toast('Pick a valid destination account', 'err'); return; }
+    const rows = [...document.querySelectorAll('#mat-rows .mat-row')].map(row => {
+      const type = row.querySelector('.mat-type').value;
+      const catVal = row.querySelector('.mat-cat').value;
+      const label = row.querySelector('.mat-lbl').value.trim();
+      const amount = parseFloat(row.querySelector('.mat-amt').value) || 0;
+      return { type, catVal, label, amount };
+    }).filter(r => r.amount > 0);
+    if (!rows.length) { UI.toast('Enter at least one allocation amount', 'err'); return; }
+    const used = rows.reduce((s, r) => s + r.amount, 0);
+    if (used > ctx.amount + 0.01) { UI.toast('Split total cannot exceed transfer amount', 'err'); return; }
+
+    let parent, labelGmail = null;
+    const ts = Date.now();
+    const gid = 'AG_' + ts;
+    if (ctx.src === 'review') {
+      const idx = (Store.data.pendingGmail || []).findIndex(x => x.id === ctx.id);
+      if (idx < 0) { UI.toast('Staged alert not found', 'err'); Modals.close('m-alloc-tr'); return; }
+      const it = Store.data.pendingGmail.splice(idx, 1)[0];
+      parent = {
+        id: it.id, date: it.date, ts: it.ts || ts, time: it.time || '',
+        type: 'Transfer', category: 'Transfer', subCategory: it.subCategory || 'Account Transfer',
+        via: it.via, to: toAcc, amount: Number(it.amount) || 0,
+        note: it.note || `Transfer to ${toAcc}`, loanId: '', rdId: '',
+        gmailMsgId: it.gmailMsgId || '', allocGroupId: gid
+      };
+      Store.data.transactions.push(parent);
+      labelGmail = () => {
+        if (IS_GAS && parent.gmailMsgId) {
+          google.script.run.withFailureHandler(err => console.warn('markGmailImported failed:', err)).markGmailImported([parent.gmailMsgId]);
+        }
+      };
+    } else {
+      parent = Store.data.transactions.find(x => x.id === ctx.id);
+      if (!parent) { Modals.close('m-alloc-tr'); return; }
+      // Remove any previous child allocations for this transfer so updates never duplicate
+      Store.data.transactions = Store.data.transactions.filter(x => x.allocParentId !== parent.id);
+      parent.to = toAcc;
+      parent.allocGroupId = gid;
+    }
+
+    const children = rows.map((r, i) => {
+      const isRD = r.type === 'Savings' && r.catVal.startsWith('rd:');
+      const rd = isRD ? Store.data.rds.find(x => x.id === r.catVal.slice(3)) : null;
+      const subName = r.label || (rd ? rd.name : (r.type === 'Savings' ? r.catVal.replace(/^sav:/, '') : ''));
+      return {
+        id: 'T_AL_' + ts + '_' + i,
+        date: parent.date, ts: ts + i + 1, time: parent.time || '',
+        type: r.type,
+        category: r.type === 'Savings' ? 'Savings' : r.catVal,
+        subCategory: subName,
+        via: toAcc,
+        to: rd ? (rd.to || '') : '',
+        amount: Math.round(r.amount * 100) / 100,
+        note: `${subName || r.catVal} (from ${parent.via} transfer)`,
+        loanId: '',
+        rdId: rd ? rd.id : '',
+        allocParentId: parent.id,
+        allocGroupId: gid
+      };
+    });
+    Store.data.transactions.push(...children);
+
+    if (el('mat-save-tpl') && el('mat-save-tpl').checked) {
+      if (!Store.data.settings.transferTemplates) Store.data.settings.transferTemplates = {};
+      Store.data.settings.transferTemplates[toAcc] = rows.map(r => ({ type: r.type, catVal: r.catVal, label: r.label, amount: r.amount }));
+    }
+
+    Modals.allocCtx = null;
+    Store.save(true, false, labelGmail);
+    Modals.close('m-alloc-tr');
+    if (ctx.src === 'review') Modals.renderReviewInbox();
+    App.render();
+    const rem = Math.max(0, Math.round((ctx.amount - used) * 100) / 100);
+    UI.toast(`Split into ${children.length} item(s)${rem > 0 ? ' · ' + UI.mask(UI.inr(rem)) + ' stays in ' + toAcc : ''}`);
   },
   async clearCycle() {
     const list = Ledger.cycleTxns(Store.year, Store.month);
@@ -6180,7 +6459,13 @@ const Actions = {
     it[field] = val;
     if (field === 'type') {
       it.category = val === 'Income' ? 'Income' : val === 'Savings' ? 'Savings' : val === 'Transfer' ? 'Transfer' : (Store.data.budgets[0] ? Store.data.budgets[0].category : 'Shopping');
+      if (val === 'Transfer' && !it.subCategory) it.subCategory = 'Account Transfer';
     }
+    if (field === 'to' && it.type === 'Transfer') {
+      const isCC = Store.data.creditCards.some(c => c.name === val);
+      it.subCategory = isCC ? 'CC Bill Settlement' : (it.subCategory === 'CC Bill Settlement' ? 'Account Transfer' : (it.subCategory || 'Account Transfer'));
+    }
+    if (field === 'via' && it.type === 'Transfer' && it.to === val) it.to = '';
     Store.save();
   },
   approveReviewItem(id) {
