@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=1.59.3"></script>
-<script src="cloud-api.js?v=1.59.3"></script>
-<link rel="stylesheet" href="styles.css?v=1.59.3">
+<script src="config.js?v=1.59.4"></script>
+<script src="cloud-api.js?v=1.59.4"></script>
+<link rel="stylesheet" href="styles.css?v=1.59.4">
 </head>
 <body>
 
@@ -524,36 +524,61 @@
     <section class="view" id="view-goals">
       <div class="goals-hero">
         <div>
-          <div class="goals-hero-k">Savings Goals &amp; Challenges</div>
+          <div class="goals-hero-k">Goals &amp; Challenges</div>
           <div class="goals-hero-t">Turn small habits into real savings.</div>
-          <div class="goals-hero-s">Tick days virtually with zero ledger clutter, then settle into your Savings Account, Emergency Fund, or Gullak in 1 tap.</div>
+          <div class="goals-hero-s">Separate daily habit challenges from target-based goals. Settle batches into any bank account or Gullak in 1 tap.</div>
         </div>
         <div class="goals-hero-btns">
-          <button type="button" class="btn btn-gold" onclick="GoalsUI.openGoalModal()">+ New Custom Goal</button>
+          <button type="button" class="btn btn-gold" onclick="GoalsUI.openGoalModal()">+ New Goal</button>
+          <button type="button" class="btn btn-hero-ghost" id="gp-toggle-btn" onclick="GoalsUI.togglePresets()">
+            <span>+ Start Challenge</span>
+            <span class="gp-chev" id="gp-chev">&#9662;</span>
+          </button>
         </div>
       </div>
 
       <div class="goals-kpi-row" id="goals-kpis"></div>
 
-      <div class="card" id="goals-active-card">
-        <div class="card-hdr">
-          <div>
-            <div class="card-title">Active Goals &amp; Challenges</div>
-            <div class="card-sub" id="goals-active-sub">Track progress, tick days, or settle pending batches anytime</div>
+      <!-- Collapsible Challenge Templates Drawer (auto-collapsed once user has an active challenge) -->
+      <div class="gp-drawer" id="gp-drawer">
+        <div class="gp-drawer-inner">
+          <div class="card-hdr" style="margin-bottom:10px">
+            <div>
+              <div class="card-title">Choose a Savings Challenge</div>
+              <div class="card-sub">Step-based habits — reverse order or scale amounts anytime after starting</div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.togglePresets(false)">Hide &times;</button>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="GoalsUI.openGoalModal()">+ Custom Goal</button>
+          <div class="g-preset-grid" id="goals-presets"></div>
         </div>
-        <div class="goals-grid" id="goals-active-grid"></div>
       </div>
 
-      <div class="card">
+      <!-- Distinct Section 1: Active Savings Challenges -->
+      <div class="card g-sec-card g-sec-ch" id="goals-ch-card">
         <div class="card-hdr">
-          <div>
-            <div class="card-title">Ready-to-Start Challenges</div>
-            <div class="card-sub">Pick an achievable challenge — customize where the money goes anytime</div>
+          <div class="g-sec-head">
+            <span class="g-sec-dot ch"></span>
+            <div>
+              <div class="card-title">Active Challenges <span class="g-sec-cnt" id="goals-ch-cnt">0</span></div>
+              <div class="card-sub">Step &amp; streak habits &middot; Double-click any card to open its grid</div>
+            </div>
           </div>
         </div>
-        <div class="g-preset-grid" id="goals-presets"></div>
+        <div class="goals-grid" id="goals-ch-grid"></div>
+      </div>
+
+      <!-- Distinct Section 2: Personal Financial Goals -->
+      <div class="card g-sec-card g-sec-gl" id="goals-gl-card">
+        <div class="card-hdr">
+          <div class="g-sec-head">
+            <span class="g-sec-dot gl"></span>
+            <div>
+              <div class="card-title">Financial Goals <span class="g-sec-cnt" id="goals-gl-cnt">0</span></div>
+              <div class="card-sub">Target-based milestones with deadline pace planning</div>
+            </div>
+          </div>
+        </div>
+        <div class="goals-grid" id="goals-gl-grid"></div>
       </div>
     </section>
   </main>
@@ -1630,11 +1655,11 @@
   </div>
 </div>
 
-<script src="app.js?v=1.59.3"></script>
+<script src="app.js?v=1.59.4"></script>
 <script>
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('./sw.js?v=1.59.3').catch(function() {});
+    navigator.serviceWorker.register('./sw.js?v=1.59.4').catch(function() {});
   });
 }
 </script>

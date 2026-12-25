@@ -1461,6 +1461,25 @@ const GoalsEngine = {
 
 const GoalsUI = {
   _gridGoalId: '',
+  _presetsOpen: null, // null = auto (open only when user has 0 active challenges)
+
+  togglePresets(force) {
+    const chCount = GoalsEngine.list().filter(g => g.isChallenge).length;
+    const cur = this._presetsOpen === null ? (chCount === 0) : this._presetsOpen;
+    this._presetsOpen = typeof force === 'boolean' ? force : !cur;
+    this.syncPresetDrawer();
+    if (this._presetsOpen && el('gp-drawer')) {
+      setTimeout(() => el('gp-drawer').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+    }
+  },
+
+  syncPresetDrawer() {
+    const chCount = GoalsEngine.list().filter(g => g.isChallenge).length;
+    const isOpen = this._presetsOpen === null ? (chCount === 0) : this._presetsOpen;
+    if (el('gp-drawer')) el('gp-drawer').classList.toggle('open', isOpen);
+    if (el('gp-toggle-btn')) el('gp-toggle-btn').classList.toggle('active', isOpen);
+    if (el('gp-chev')) el('gp-chev').innerHTML = isOpen ? '&#9652;' : '&#9662;';
+  },
 
   _fillAccountSelects(fromSelId, toSelId, fromVal = '', toVal = '') {
     const banks = (Store.data.accounts || []).filter(a => a.type !== 'cash' || true);
@@ -2232,9 +2251,14 @@ const Views = {
 
   goals() {
     const list = GoalsEngine.list();
+    const challenges = list.filter(g => g.isChallenge);
+    const customGoals = list.filter(g => !g.isChallenge);
+
     const kpiBox = el('goals-kpis');
-    const gridBox = el('goals-active-grid');
-    const activeCard = el('goals-active-card');
+    const chCard = el('goals-ch-card');
+    const chGrid = el('goals-ch-grid');
+    const glCard = el('goals-gl-card');
+    const glGrid = el('goals-gl-grid');
     const presetBox = el('goals-presets');
 
     let totSaved = 0, totPending = 0, bestStreak = 0;
@@ -2247,28 +2271,30 @@ const Views = {
 
     if (kpiBox) {
       kpiBox.innerHTML = `
-        <div class="g-kpi"><span>Total Saved</span><strong class="tnum" style="color:var(--accent)">${UI.mask(UI.inr(totSaved))}</strong></div>
-        <div class="g-kpi"><span>Active Goals</span><strong class="tnum">${list.length}</strong></div>
-        <div class="g-kpi"><span>Pending to Transfer</span><strong class="tnum" style="color:${totPending>0?'var(--amber)':'var(--emerald)'}">${UI.mask(UI.inr(totPending))}</strong></div>
-        <div class="g-kpi"><span>Best Streak</span><strong class="tnum">${bestStreak} ${bestStreak===1?'day':'days'}</strong></div>`;
+        <div class="g-kpi k-sav"><span>Total Saved</span><strong class="tnum" style="color:var(--accent)">${UI.mask(UI.inr(totSaved))}</strong><em>Across all active</em></div>
+        <div class="g-kpi k-act"><span>Active Items</span><strong class="tnum">${list.length}</strong><em>${challenges.length} challenge${challenges.length===1?'':'s'} &middot; ${customGoals.length} goal${customGoals.length===1?'':'s'}</em></div>
+        <div class="g-kpi k-pnd"><span>Pending Transfer</span><strong class="tnum" style="color:${totPending>0?'var(--amber)':'var(--emerald)'}">${UI.mask(UI.inr(totPending))}</strong><em>${totPending>0?'Ready to batch settle':'All settled'}</em></div>
+        <div class="g-kpi k-stk"><span>Best Streak</span><strong class="tnum">${bestStreak} ${bestStreak===1?'day':'days'}</strong><em>Keep the momentum</em></div>`;
     }
 
-    if (activeCard) activeCard.style.display = list.length ? 'block' : 'none';
-    if (gridBox && list.length) {
-      gridBox.innerHTML = list.map(g => {
+    if (el('goals-ch-cnt')) el('goals-ch-cnt').textContent = challenges.length;
+    if (el('goals-gl-cnt')) el('goals-gl-cnt').textContent = customGoals.length;
+
+    // Section 1: Challenges (Gold ring progress cards)
+    if (chCard) chCard.style.display = challenges.length ? 'block' : 'none';
+    if (chGrid && challenges.length) {
+      chGrid.innerHTML = challenges.map(g => {
         const st = GoalsEngine.stats(g);
-        const col = g.isReserve ? 'var(--amber)' : 'var(--accent)';
+        const col = st.pct >= 100 ? 'var(--emerald)' : (g.isReserve ? 'var(--amber)' : 'var(--gold)');
         const destTxt = GoalsEngine.destLabel(g.toAcc);
-        const rateTxt = !st.isCh && st.suggestedMonthly > 0
-          ? `<div class="gc-plan">Need ${UI.mask(UI.inr(st.suggestedMonthly))}/mo · ${st.daysLeft}d left</div>`
-          : '';
-        return `<div class="goal-card ${st.pct >= 100 ? 'done' : ''}" ondblclick="${st.isCh ? `GoalsUI.openGrid(${escJs(g.id)})` : `GoalsUI.openGoalModal(${escJs(g.id)})`}" title="${st.isCh ? 'Double-click to open challenge grid' : 'Double-click to edit goal'}">
+        return `<div class="goal-card is-ch ${st.pct >= 100 ? 'done' : ''}" ondblclick="GoalsUI.openGrid(${escJs(g.id)})" title="Double-click to open challenge grid">
           <div class="gc-top">
-            ${GoalsEngine.ringSvg(st.pct, col, 58, 5.5)}
+            ${GoalsEngine.ringSvg(st.pct, col, 60, 5.5)}
             <div class="gc-head">
               <div class="gc-badges">
+                <span class="gc-tag kind-ch">Challenge</span>
                 <span class="gc-tag ${g.isReserve ? 'res' : 'wl'}">${g.isReserve ? 'Reserve' : 'Wealth'}</span>
-                ${st.isCh ? `<span class="gc-tag ch">${st.doneCount}/${st.totalCount} ${esc(g.unit || 'Box')}</span>` : ''}
+                <span class="gc-tag ch">${st.doneCount}/${st.totalCount} ${esc(g.unit || 'Box')}</span>
                 ${st.streak > 0 ? `<span class="gc-tag sk">${st.streak}d streak</span>` : ''}
               </div>
               <div class="gc-name">${esc(g.name)}</div>
@@ -2280,22 +2306,66 @@ const Views = {
             <div><span>Target</span><strong class="tnum">${UI.mask(UI.inr(st.target))}</strong></div>
             <div><span>${st.pendingAmt > 0 ? 'Pending' : 'Remaining'}</span><strong class="tnum" style="color:${st.pendingAmt>0?'var(--amber)':'var(--text)'}">${UI.mask(UI.inr(st.pendingAmt > 0 ? st.pendingAmt : st.remaining))}</strong></div>
           </div>
-          ${rateTxt}
           <div class="gc-actions" ondblclick="event.stopPropagation()">
-            ${st.isCh
-              ? `<button type="button" class="btn btn-primary btn-xs" ${st.nextIdx<0?'disabled':''} onclick="GoalsUI.tickNext(${escJs(g.id)})">${st.nextIdx>=0?'+ '+UI.inr(st.nextAmt):'Done!'}</button>
-                 <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openGrid(${escJs(g.id)})">Grid</button>
-                 <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openSettle(${escJs(g.id)})">${st.pendingAmt>0?'Settle '+UI.inr(st.pendingAmt):'Deposit'}</button>`
-              : `<button type="button" class="btn btn-primary btn-xs" onclick="GoalsUI.openSettle(${escJs(g.id)})">+ Deposit</button>
-                 <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openGoalModal(${escJs(g.id)})">Edit</button>`}
+            <button type="button" class="btn btn-primary btn-xs" ${st.nextIdx<0?'disabled':''} onclick="GoalsUI.tickNext(${escJs(g.id)})">${st.nextIdx>=0?'+ '+UI.inr(st.nextAmt):'Done!'}</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openGrid(${escJs(g.id)})">Grid</button>
+            <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openSettle(${escJs(g.id)})">${st.pendingAmt>0?'Settle '+UI.inr(st.pendingAmt):'Deposit'}</button>
             <button type="button" class="btn btn-ghost btn-xs gc-del-btn" onclick="event.stopPropagation();GoalsUI.deleteById(${escJs(g.id)})" title="Delete ${esc(g.name)}">Delete</button>
           </div>
         </div>`;
       }).join('');
     }
 
+    // Section 2: Personal Goals (Emerald milestone bar cards — visually distinct from Challenges)
+    if (glCard) glCard.style.display = 'block';
+    if (glGrid) {
+      if (!customGoals.length) {
+        glGrid.innerHTML = `<div class="gl-empty">
+          <div class="gl-empty-t">No custom goals yet</div>
+          <div class="gl-empty-s">Add a milestone like Emergency Fund, New Laptop, or Family Trip with an optional target date.</div>
+          <button type="button" class="btn btn-primary btn-xs" onclick="GoalsUI.openGoalModal()">+ Create First Goal</button>
+        </div>`;
+      } else {
+        glGrid.innerHTML = customGoals.map(g => {
+          const st = GoalsEngine.stats(g);
+          const col = st.pct >= 100 ? 'var(--emerald)' : (g.isReserve ? 'var(--amber)' : 'var(--accent)');
+          const destTxt = GoalsEngine.destLabel(g.toAcc);
+          const rateTxt = st.suggestedMonthly > 0
+            ? `<span class="gc-plan-pill">${UI.mask(UI.inr(st.suggestedMonthly))}/mo &middot; ${st.daysLeft}d left</span>`
+            : (g.dueDate ? `<span class="gc-plan-pill">Due ${esc(DateUtil.pretty(g.dueDate))}</span>` : '');
+          return `<div class="goal-card is-gl ${st.pct >= 100 ? 'done' : ''}" ondblclick="GoalsUI.openGoalModal(${escJs(g.id)})" title="Double-click to edit goal">
+            <div class="gl-head">
+              <div class="gc-badges">
+                <span class="gc-tag kind-gl">Goal</span>
+                <span class="gc-tag ${g.isReserve ? 'res' : 'wl'}">${g.isReserve ? 'Reserve' : 'Wealth'}</span>
+                ${rateTxt}
+              </div>
+              <div class="gl-title-row">
+                <div>
+                  <div class="gc-name">${esc(g.name)}</div>
+                  <div class="gc-dest">&rarr; ${esc(destTxt)}</div>
+                </div>
+                <strong class="gl-pct tnum" style="color:${col}">${st.pct}%</strong>
+              </div>
+            </div>
+            <div class="gl-bar-track"><div class="gl-bar-fill" style="width:${st.pct}%;background:${col}"></div></div>
+            <div class="gc-nums">
+              <div><span>Saved</span><strong class="tnum">${UI.mask(UI.inr(st.totalSaved))}</strong></div>
+              <div><span>Target</span><strong class="tnum">${UI.mask(UI.inr(st.target))}</strong></div>
+              <div><span>Remaining</span><strong class="tnum">${UI.mask(UI.inr(st.remaining))}</strong></div>
+            </div>
+            <div class="gc-actions" ondblclick="event.stopPropagation()">
+              <button type="button" class="btn btn-primary btn-xs" onclick="GoalsUI.openSettle(${escJs(g.id)})">+ Deposit</button>
+              <button type="button" class="btn btn-ghost btn-xs" onclick="GoalsUI.openGoalModal(${escJs(g.id)})">Edit</button>
+              <button type="button" class="btn btn-ghost btn-xs gc-del-btn" onclick="event.stopPropagation();GoalsUI.deleteById(${escJs(g.id)})" title="Delete ${esc(g.name)}">Delete</button>
+            </div>
+          </div>`;
+        }).join('');
+      }
+    }
+
     if (presetBox) {
-      const startedIds = new Set(list.map(g => g.presetId).filter(Boolean));
+      const startedIds = new Set(challenges.map(g => g.presetId).filter(Boolean));
       presetBox.innerHTML = GoalsEngine.PRESETS.map(p => {
         const items = p.makeItems();
         const total = items.reduce((s, v) => s + v, 0);
@@ -2314,6 +2384,7 @@ const Views = {
         </div>`;
       }).join('');
     }
+    GoalsUI.syncPresetDrawer();
   },
 
   transactions() {
