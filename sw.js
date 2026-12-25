@@ -1,12 +1,12 @@
 /* PaisaPal Service Worker (v1.58) — Network-first shell caching for offline PWA reliability */
-const CACHE_NAME = 'paisapal-v1.58';
+const CACHE_NAME = 'paisapal-v1.58.1';
 const APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=1.58',
-  './config.js?v=1.58',
-  './cloud-api.js?v=1.58',
-  './app.js?v=1.58',
+  './styles.css?v=1.58.1',
+  './config.js?v=1.58.1',
+  './cloud-api.js?v=1.58.1',
+  './app.js?v=1.58.1',
   './manifest.webmanifest'
 ];
 

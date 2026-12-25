@@ -1600,7 +1600,7 @@ const Views = {
           <span class="cb-left">${UI.catBadge(b.category)}<span>${esc(b.category)}</span></span>
           <span class="cb-right tnum"><strong>${UI.mask(UI.inr(sp))}</strong> / ${UI.mask(UI.inr(b.eff))}</span>
         </div>
-        <div class="prog-wrap"><div class="prog" style="height:6px"><div class="prog-f" style="width:${Math.min(pct,100)}%;background:${col}"></div></div>${!b.isPreset ? `<span class="pace-tick" style="left:${pacePct}%"></span>` : ''}</div>
+        <div class="prog-wrap"><div class="prog" style="height:6px"><div class="prog-f" style="width:${Math.min(pct,100)}%;background:${col}"></div></div>${(!b.isPreset && !b.isSavings) ? `<span class="pace-tick" style="left:${pacePct}%"></span>` : ''}</div>
       </div>`;
     }).join('') : '<div class="empty"><p>No budgets configured yet.</p><button class="btn btn-primary btn-sm" onclick="Router.go(\'budget\')">Set Budgets</button></div>') + dashUnbgtHtml;
 
