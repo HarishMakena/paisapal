@@ -1,4 +1,4 @@
 {
-  "version": "1.0",
-  "note": "Fix duplicate start/end declaration blocking v45 startup"
+  "version": "48",
+  "note": "Lock sweep/rollover/reset categories in Leftover selector & compact single-row icon picker drawer"
 }

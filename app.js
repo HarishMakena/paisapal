@@ -702,11 +702,18 @@ const Ledger = {
       activeLoans.map(l => ({ name: l.name, amount: Number(l.emi) || 0, refType: 'loan', refId: l.id })),
       { isPreset: true });
 
-    // Include active Recurring Deposits (RDs) as a committed Savings row (never inflates Expense totals!)
-    const activeRDs = Store.data.rds.filter(r => this.rdStats(r).remMonths > 0);
+    // Include active Wealth RDs (!isReserve) under Recurring Deposits — Reserve RDs go to Planned Reserves!
+    const activeWealthRDs = Store.data.rds.filter(r => !r.isReserve && this.rdStats(r).remMonths > 0);
     makeSysRow('rds', 'Recurring Deposits', 'Need', 'reset',
-      activeRDs.map(r => ({ name: r.name, amount: Number(r.amount) || 0, refType: 'rd', refId: r.id, rdId: r.id })),
+      activeWealthRDs.map(r => ({ name: r.name, amount: Number(r.amount) || 0, refType: 'rd', refId: r.id, rdId: r.id })),
       { isPreset: true, isSavings: true });
+
+    const activeReserveRDs = Store.data.rds.filter(r => !!r.isReserve && this.rdStats(r).remMonths > 0);
+    if (activeReserveRDs.length) {
+      makeSysRow('res_rds', 'Planned Reserve RDs', 'Need', 'rollover',
+        activeReserveRDs.map(r => ({ name: r.name, amount: Number(r.amount) || 0, refType: 'rd', refId: r.id, rdId: r.id })),
+        { isPreset: true, isSavings: true, isReserve: true });
+    }
 
     // Surface non-RD Savings (APY, SSA, PPF, SIP, Transfer splits) so they appear in Budget clearly!
     const cycSavTx = this.cycleTxns(y, m).filter(t => t.type === 'Savings');
@@ -784,7 +791,7 @@ const Analytics = {
   inspect(y, m) {
     const tx = Ledger.cycleTxns(y, m);
     const inc = tx.filter(t => t.type === 'Income').reduce((s, t) => s + t.amount, 0);
-    const sav = tx.filter(t => t.type === 'Savings').reduce((s, t) => s + t.amount, 0);
+    const sav = tx.filter(t => t.type === 'Savings' && !t.isReserve).reduce((s, t) => s + t.amount, 0);
     const exps = tx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve);
     const totExp = exps.reduce((s, t) => s + t.amount, 0);
     const bList = Ledger.effectiveBudgets(y, m);
@@ -1022,12 +1029,52 @@ const UI = {
     if (willOpen && Store.data) {
       el('sh-dark').checked = Store.data.settings.theme === 'dark';
       el('sh-priv').checked = !!Store.data.settings.privacy;
+      if (el('sh-lock-row')) el('sh-lock-row').style.display = (typeof PinLock !== 'undefined' && PinLock.enabled) ? 'flex' : 'none';
     }
   },
   closeMenus(exceptId = '') {
-    ['colPop', 'cfMenu', 'txnMoreMenu', 'bgtMoreMenu'].forEach(id => {
+    ['colPop', 'cfMenu', 'txnMoreMenu', 'bgtMoreMenu', 'periodPop'].forEach(id => {
       if (id !== exceptId && el(id)) el(id).classList.remove('open');
     });
+  },
+  _ppYear: 0,
+  togglePeriodPop(btnEl) {
+    const pop = el('periodPop');
+    if (!pop) return;
+    const willOpen = !pop.classList.contains('open');
+    this.closeMenus();
+    if (!willOpen) return;
+    this._ppYear = Store.year;
+    this.renderPeriodPop();
+    this.placeFixedPop(pop, btnEl.getBoundingClientRect(), 'right');
+  },
+  renderPeriodPop() {
+    const pop = el('periodPop'); if (!pop) return;
+    const today = new Date();
+    pop.innerHTML = `
+      <div class="pp-yr">
+        <button type="button" onclick="UI._ppYear--;UI.renderPeriodPop()" aria-label="Previous year">&lsaquo;</button>
+        <span>${this._ppYear}</span>
+        <button type="button" onclick="UI._ppYear++;UI.renderPeriodPop()" aria-label="Next year">&rsaquo;</button>
+      </div>
+      <div class="pp-grid">${MSH.map((m, i) => `<button type="button" class="pp-m ${this._ppYear===Store.year&&i===Store.month?'sel':''}" onclick="UI.pickPeriod(${this._ppYear},${i})">${m}</button>`).join('')}</div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px">
+        <button type="button" class="btn btn-ghost btn-xs" onclick="UI.pickPeriod(${today.getFullYear()},${today.getMonth()})">Today</button>
+      </div>`;
+  },
+  pickPeriod(y, m) {
+    Store.year = y; Store.month = m;
+    if (el('yearSel')) {
+      if (![...el('yearSel').options].some(o => Number(o.value) === y)) {
+        const opt = document.createElement('option'); opt.value = y; opt.textContent = `'${String(y).slice(-2)}`;
+        el('yearSel').appendChild(opt);
+      }
+      el('yearSel').value = y;
+    }
+    if (el('monthSel')) el('monthSel').value = m;
+    if (el('periodLbl')) el('periodLbl').textContent = `${MSH[m]} '${String(y).slice(-2)}`;
+    if (el('periodPop')) el('periodPop').classList.remove('open');
+    Views.txnPage = 1; App.render();
   },
   placeFixedPop(pop, rect, align = 'right') {
     if (!pop || !rect) return;
@@ -1581,16 +1628,19 @@ const Views = {
 
     // SubCategory side-by-side in single line with icons + clickable #tags + IOU / Split badge
     el('txn-tbody').innerHTML = slice.length ? slice.map(t => {
-      const aCls = t.type === 'Income' ? 'amt-i' : t.type === 'Transfer' ? 'amt-t' : 'amt-e';
-      const sign = t.type === 'Income' ? '+' : t.type === 'Transfer' ? '⇄ ' : '-';
+      const isSav = t.type === 'Savings';
+      const aCls = t.type === 'Income' ? 'amt-i' : t.type === 'Transfer' ? 'amt-t' : isSav ? 'amt-s' : 'amt-e';
+      const sign = t.type === 'Income' ? '+' : t.type === 'Transfer' ? '⇄ ' : isSav ? '→ ' : '-';
       const vCls = Store.data.creditCards.some(c => c.name === t.via) ? 't-cc' : t.via === 'Cash' ? 't-cash' : 't-sb';
+      const typeTagCls = t.type==='Income'?'t-ok':t.type==='Transfer'?'t-sb':isSav?'t-sav':'t-neu';
+      const typeLbl = t.isBridge ? 'Bridge' : t.fromReserve ? 'From Reserve' : t.isReserve ? 'Reserve' : t.type;
       const isBankTr = t.type === 'Transfer' && t.via && !Store.data.creditCards.some(c => c.name === t.to);
       const allocCnt = isBankTr && t.allocGroupId ? Store.data.transactions.filter(x => x.allocParentId === t.id).length : 0;
       const allocTag = isBankTr && allocCnt ? ` <button type="button" class="alloc-pill" onclick="event.stopPropagation();Modals.openAllocTransfer('txn',${escJs(t.id)})" title="Edit split allocation">Split (${allocCnt})</button>` : '';
       const iou = t.reimbursable ? ` <span class="tag t-warn">IOU</span><button type="button" class="iou-btn" onclick="event.stopPropagation();Actions.settleIOU(${escJs(t.id)})" title="Mark reimbursed">Settled</button>` : '';
       return `<tr>
         <td style="white-space:nowrap">${DateUtil.pretty(t.date)}${t.time ? `<span class="sub-inline">${esc(t.time)}</span>` : ''}</td>
-        <td><span class="tag ${t.type==='Income'?'t-ok':t.type==='Transfer'?'t-sb':'t-neu'}">${esc(t.type)}</span>${iou}${allocTag}</td>
+        <td><span class="tag ${typeTagCls}">${esc(typeLbl)}</span>${iou}${allocTag}</td>
         <td style="white-space:nowrap"><span class="cat-cell">${UI.catBadge(t.category)}${t.type==='Expense' ? `<strong class="cat-tap" onclick="ColFilter.openQuickCat(event,${escJs(t.id)})" title="Tap to change category">${esc(t.category)}</strong>` : `<strong>${esc(t.category)}</strong>`}${t.subCategory ? `<span class="sub-inline">&middot; ${esc(t.subCategory)}</span>` : ''}</span></td>
         <td><span class="tag ${vCls}">${esc(t.via)}</span></td>
         <td>${t.to ? `<span class="tag t-sb">&rarr; ${esc(t.to)}</span>` : '—'}</td>
@@ -1609,8 +1659,9 @@ const Views = {
     // Mobile Card List view (<720px)
     if (el('txn-mob-list')) {
       el('txn-mob-list').innerHTML = slice.length ? slice.map(t => {
-        const aCls = t.type === 'Income' ? 'amt-i' : t.type === 'Transfer' ? 'amt-t' : 'amt-e';
-        const sign = t.type === 'Income' ? '+' : t.type === 'Transfer' ? '⇄ ' : '-';
+        const isSav = t.type === 'Savings';
+        const aCls = t.type === 'Income' ? 'amt-i' : t.type === 'Transfer' ? 'amt-t' : isSav ? 'amt-s' : 'amt-e';
+        const sign = t.type === 'Income' ? '+' : t.type === 'Transfer' ? '⇄ ' : isSav ? '→ ' : '-';
         const vCls = Store.data.creditCards.some(c => c.name === t.via) ? 't-cc' : t.via === 'Cash' ? 't-cash' : 't-sb';
         const isBankTr = t.type === 'Transfer' && t.via && !Store.data.creditCards.some(c => c.name === t.to);
         const allocCnt = isBankTr && t.allocGroupId ? Store.data.transactions.filter(x => x.allocParentId === t.id).length : 0;
@@ -1657,20 +1708,28 @@ const Views = {
     const sortMode = Store.loadPrefs().bgtSort || 'default';
     if (el('bgt-sort')) el('bgt-sort').value = sortMode;
 
-    // Measure actual RD & non-RD Savings deposits separately so they never distort Expense totals
+    // Measure actual RD (wealth vs reserve) & non-RD Savings separately
     const rdRow = a.bList.find(b => b.sysKey === 'rds');
     const rdCatName = rdRow ? rdRow.category : 'Recurring Deposits';
+    const resRdRow = a.bList.find(b => b.sysKey === 'res_rds');
+    const resRdCatName = resRdRow ? resRdRow.category : 'Planned Reserve RDs';
     const otherSavRow = a.bList.find(b => b.sysKey === 'other_sav');
     const otherSavCatName = otherSavRow ? otherSavRow.category : 'Savings & Investments';
     const rdSubSpent = {}, otherSavSubSpent = {};
-    let rdTotalSpent = 0, otherSavTotalSpent = 0;
+    let rdTotalSpent = 0, resRdTotalSpent = 0, otherSavTotalSpent = 0;
     a.tx.filter(t => t.type === 'Savings').forEach(t => {
       const amt = Number(t.amount) || 0;
       const hitRD = Store.data.rds.find(r => (t.rdId && t.rdId === r.id) || (t.subCategory && t.subCategory.toLowerCase() === (r.name || '').toLowerCase()));
       if (hitRD) {
-        const key = `${rdCatName}|${hitRD.name.toLowerCase()}`;
-        rdSubSpent[key] = (rdSubSpent[key] || 0) + amt;
-        rdTotalSpent += amt;
+        if (hitRD.isReserve) {
+          const key = `${resRdCatName}|${hitRD.name.toLowerCase()}`;
+          rdSubSpent[key] = (rdSubSpent[key] || 0) + amt;
+          resRdTotalSpent += amt;
+        } else {
+          const key = `${rdCatName}|${hitRD.name.toLowerCase()}`;
+          rdSubSpent[key] = (rdSubSpent[key] || 0) + amt;
+          rdTotalSpent += amt;
+        }
       } else {
         const lbl = (t.subCategory || 'Other Savings').trim();
         const key = `${otherSavCatName}|${lbl.toLowerCase()}`;
@@ -1678,13 +1737,13 @@ const Views = {
         otherSavTotalSpent += amt;
       }
     });
-    const spentOf = b => b.sysKey === 'rds' ? rdTotalSpent : (b.sysKey === 'other_sav' ? otherSavTotalSpent : (a.catTot[b.category] || 0));
+    const spentOf = b => b.sysKey === 'rds' ? rdTotalSpent : (b.sysKey === 'res_rds' ? resRdTotalSpent : (b.sysKey === 'other_sav' ? otherSavTotalSpent : (a.catTot[b.category] || 0)));
 
     const sumExpCats = a.bList.filter(b => !b.isSavings).reduce((s, b) => s + b.eff, 0);
     const sumCats = a.bList.reduce((s, b) => s + b.eff, 0);
     const cap = Number(Store.data.settings.monthlyBudgetCap) || 0;
     const tot = cap > 0 ? cap : sumCats;
-    const used = a.totExp + rdTotalSpent + otherSavTotalSpent;
+    const used = a.totExp + rdTotalSpent + resRdTotalSpent + otherSavTotalSpent;
     const pct = tot > 0 ? Math.round(used / tot * 100) : 0;
     const col = pct > 95 ? 'var(--rose)' : pct > 75 ? 'var(--amber)' : 'var(--emerald)';
 
@@ -1692,8 +1751,8 @@ const Views = {
     // Pay-Yourself-First Zero-Based Waterfall (excludes RD from Fixed/EMI so Sav/RD never double-counts!)
     const wfInc = a.inc;
     const wfFixed = a.bList.filter(b => b.isPreset && !b.isSavings).reduce((s, b) => s + b.eff, 0);
-    const wfSav = Math.max(a.sav, Store.data.rds.filter(r => Ledger.rdStats(r).remMonths > 0).reduce((s, r) => s + (Number(r.amount) || 0), 0));
-    const wfSink = Ledger.festivalMonthly();
+    const wfSav = Math.max(a.sav, Store.data.rds.filter(r => !r.isReserve && Ledger.rdStats(r).remMonths > 0).reduce((s, r) => s + (Number(r.amount) || 0), 0));
+    const wfSink = Ledger.festivalMonthly() + Store.data.rds.filter(r => !!r.isReserve && Ledger.rdStats(r).remMonths > 0).reduce((s, r) => s + (Number(r.amount) || 0), 0);
     const wfVar = a.bList.filter(b => !b.isPreset && !b.system).reduce((s, b) => s + b.eff, 0);
     const wfTot = Math.max(1, wfInc || (wfFixed + wfSav + wfSink + wfVar));
     const wfOver = wfInc > 0 && (wfFixed + wfSav + wfSink + wfVar) > wfInc;
@@ -1731,18 +1790,37 @@ const Views = {
         </div>
       </div>`;
 
-    // Render 50-30-20 & Japanese Kakeibo Budgeting Rule Bar
+    // LIVE 50-30-20 & Japanese Kakeibo Rule Comparison vs Your Manual Budget
     const rBar = el('bgt-rules-bar');
     if (rBar) {
-      const ruleBase = wfInc > 0 ? wfInc : (cap > 0 ? cap : Math.max(tot, 50000));
+      const ruleBase = Math.max(1, wfInc > 0 ? wfInc : (sumCats > 0 ? sumCats : (cap > 0 ? cap : 1)));
       const curRule = (Store.data.settings && Store.data.settings.budgetRule) || '503020';
-      const r503020 = `Needs ${UI.mask(UI.inr(Math.round(ruleBase * 0.5)))} · Wants ${UI.mask(UI.inr(Math.round(ruleBase * 0.3)))} · Wealth ${UI.mask(UI.inr(Math.round(ruleBase * 0.2)))}`;
-      const rKak = `Survival ${UI.mask(UI.inr(Math.round(ruleBase * 0.5)))} · Optional ${UI.mask(UI.inr(Math.round(ruleBase * 0.2)))} · Growth ${UI.mask(UI.inr(Math.round(ruleBase * 0.1)))} · Reserves ${UI.mask(UI.inr(Math.round(ruleBase * 0.2)))}`;
-      rBar.innerHTML = `
-        <span style="font-weight:700;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.03em">Guide:</span>
-        <button type="button" class="rule-pill ${curRule==='503020'?'active':''}" onclick="Store.data.settings.budgetRule='503020';Store.save();Views.budget()">50-30-20</button>
-        <button type="button" class="rule-pill ${curRule==='kakeibo'?'active':''}" onclick="Store.data.settings.budgetRule='kakeibo';Store.save();Views.budget()">Kakeibo</button>
-        <span style="color:var(--text-2);font-size:.74rem">${curRule === 'kakeibo' ? rKak : r503020}</span>`;
+      const planDen = Math.max(1, sumCats > 0 ? sumCats : ruleBase);
+      const needsSum = a.bList.filter(b => !b.isSavings && b.cls !== 'Want').reduce((s, b) => s + b.eff, 0);
+      const wantsSum = a.bList.filter(b => !b.isSavings && b.cls === 'Want').reduce((s, b) => s + b.eff, 0);
+      const growthSum = a.bList.filter(b => !b.isSavings && /health|educat|school|book|fit|gym|tech/i.test(b.category)).reduce((s, b) => s + b.eff, 0);
+      const wealthSum = a.bList.filter(b => b.isSavings).reduce((s, b) => s + b.eff, 0);
+      const pChip = (lbl, actual, targetPct) => {
+        const aPct = Math.round(actual / planDen * 100);
+        const diff = aPct - targetPct;
+        const cls = Math.abs(diff) <= 5 ? 'ok' : (lbl === 'Wealth' || lbl === 'Reserves/Sav' ? (diff < 0 ? 'warn' : 'ok') : (diff > 10 ? 'over' : 'warn'));
+        const tag = diff === 0 ? 'on target' : `${diff > 0 ? '+' : ''}${diff}% vs ${targetPct}%`;
+        return `<span class="rb-chip ${cls}">${lbl}: <strong>${aPct}%</strong> (${UI.mask(UI.inr(actual))}) · ${tag}</span>`;
+      };
+      const chipsHtml = curRule === 'kakeibo'
+        ? pChip('Survival', Math.max(0, needsSum - growthSum), 50) + pChip('Optional', wantsSum, 20) + pChip('Growth', growthSum, 10) + pChip('Reserves/Sav', wealthSum, 20)
+        : pChip('Needs', needsSum, 50) + pChip('Wants', wantsSum, 30) + pChip('Wealth', wealthSum, 20);
+      rBar.innerHTML = `<div class="rb-wrap">
+        <div class="rb-top">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span style="font-weight:700;color:var(--muted);font-size:.69rem;text-transform:uppercase;letter-spacing:.03em">Balance Check</span>
+            <button type="button" class="rule-pill ${curRule==='503020'?'active':''}" onclick="Store.data.settings.budgetRule='503020';Store.save();Views.budget()">50-30-20</button>
+            <button type="button" class="rule-pill ${curRule==='kakeibo'?'active':''}" onclick="Store.data.settings.budgetRule='kakeibo';Store.save();Views.budget()">Kakeibo</button>
+          </div>
+          <span class="card-sub">Based on your set budget (${UI.mask(UI.inr(sumCats))})</span>
+        </div>
+        <div class="rb-cmp">${chipsHtml}</div>
+      </div>`;
     }
 
     // Pending Fixed Presets count on button (desktop & mobile menu)
@@ -1752,8 +1830,11 @@ const Views = {
     el('btnLogPresets').textContent = presetTxt;
     if (el('bm-presets-btn')) el('bm-presets-btn').textContent = presetTxt;
 
-    // Multi-Select "Leftover from last month" Dropdown
-    const cf = Ledger.carryForward(Store.year, Store.month), mode = Store.data.settings.cfMode, tgts = Store.data.settings.cfTargets || [];
+    // Multi-Select "Leftover from last month" Dropdown (strictly excludes reset / sweep / rollover!)
+    const cf = Ledger.carryForward(Store.year, Store.month), mode = Store.data.settings.cfMode;
+    const isCfLocked = b => b.rollover === 'reset' || b.rollover === 'sweep' || b.rollover === 'rollover';
+    const eligibleNames = new Set(Store.data.budgets.filter(b => !isCfLocked(b)).map(b => b.category));
+    const tgts = (Store.data.settings.cfTargets || []).filter(c => eligibleNames.has(c));
     const swept = Ledger.sweepSurplus(Store.year, Store.month);
     const cfTxt = mode === 'off' ? 'Leftover: Off ▾' : mode === 'save' ? `Leftover: Save ▾` : `Leftover (${tgts.length}) ▾`;
     el('cfBtn').textContent = cfTxt;
@@ -1772,8 +1853,9 @@ const Views = {
           <a href="#" onclick="event.preventDefault();Actions.setAllCF(false)" style="color:var(--rose);font-weight:600;text-decoration:none">Unselect All</a>
         </div>
         <div class="ms-list">${Store.data.budgets.map(b => {
-          const locked = b.rollover === 'reset' || b.rollover === 'sweep' || b.rollover === 'rollover';
-          return `<label class="ms-opt" title="${locked ? 'Excluded because rollover policy is set to ' + b.rollover : 'Included in global carry-forward'}"><input type="checkbox" ${tgts.includes(b.category)?'checked':''} onchange="Actions.toggleCF(${escJs(b.category)},this.checked)"><span>${esc(b.category)}${locked ? ` <span class="sub-inline">(${esc(b.rollover)})</span>` : ''}</span></label>`;
+          const locked = isCfLocked(b);
+          const ruleLbl = b.rollover === 'sweep' ? 'back to salary' : b.rollover === 'rollover' ? 'keeps unused' : b.rollover === 'reset' ? 'resets monthly' : '';
+          return `<label class="ms-opt${locked ? ' locked' : ''}" title="${locked ? 'Excluded — rule is ' + ruleLbl : 'Included in leftover split'}"><input type="checkbox" ${!locked && tgts.includes(b.category)?'checked':''} ${locked?'disabled':''} onchange="Actions.toggleCF(${escJs(b.category)},this.checked)"><span>${esc(b.category)}${locked ? ` <span class="sub-inline">(${ruleLbl})</span>` : ''}</span></label>`;
         }).join('')}</div>` : ''}`;
 
     // Sort categories according to user preference
@@ -1801,7 +1883,7 @@ const Views = {
     const unbgtSub = unbgtEntries.map(([c]) => c).join(', ');
     const subSpentVal = (b, s) => {
       const key = `${b.category}|${s.name.toLowerCase()}`;
-      if (b.sysKey === 'rds') return rdSubSpent[key] || 0;
+      if (b.sysKey === 'rds' || b.sysKey === 'res_rds') return rdSubSpent[key] || 0;
       if (b.sysKey === 'other_sav') return otherSavSubSpent[key] || 0;
       return a.subCatTot[key] || 0;
     };
@@ -2125,10 +2207,11 @@ const Modals = {
       el('mt-via-lbl').textContent = 'Credited To'; el('mt-to-wrap').style.display = 'none';
       el('mt-via').innerHTML = optHtml(bIds);
     } else if (t === 'Savings') {
-      el('mt-cat').innerHTML = '<option value="Savings">Savings</option>';
+      const savCats = [...new Set(['Savings', 'Investments', 'Reserve', ...Store.data.budgets.filter(b => b.isSavings).map(b => b.category)])];
+      el('mt-cat').innerHTML = optHtml(savCats);
       el('mt-via-lbl').textContent = 'From Account'; el('mt-to-wrap').style.display = 'flex';
       el('mt-via').innerHTML = optHtml(bIds);
-      el('mt-to').innerHTML = '<option value="">External Investment</option>' + optHtml(bIds);
+      el('mt-to').innerHTML = '<option value="">External Investment / Scheme</option>' + optHtml(bIds);
     } else if (t === 'Transfer') {
       el('mt-cat').innerHTML = '<option value="Transfer">Transfer</option>';
       el('mt-via-lbl').textContent = 'From Bank Account'; el('mt-to-wrap').style.display = 'flex';
@@ -2187,7 +2270,7 @@ const Modals = {
     const pSubs = Store.data.budgets.filter(b => b.category === cat && b.presetSub).map(b => b.presetSub);
     const bSubs = Store.data.budgets.filter(b => b.category === cat).flatMap(b => (b.subs || []).map(s => s.name));
     const lSubs = Ledger.isLoansCat(cat) ? Store.data.loans.map(l => l.name) : [];
-    const rSubs = cat === 'Savings' ? Store.data.rds.map(r => r.name) : [];
+    const rSubs = ['Savings','Investments','Reserve'].includes(cat) ? [...Store.data.rds.map(r => r.name), 'APY', 'SSY (Sukanya)', 'PPF', 'NPS', 'SIP / Mutual Fund', 'FD', 'Emergency Fund', 'Mobile Reserve', 'Bike Maintenance Reserve', 'Car Maintenance Reserve'] : [];
     const txSubs = Store.data.transactions.filter(t => t.category === cat && t.subCategory).map(t => t.subCategory);
     const all = [...new Set([...(BASE_SUBS[cat] || []), ...cust, ...pSubs, ...bSubs, ...lSubs, ...rSubs, ...txSubs])].filter(Boolean);
     const subSel = el('mt-sub-sel'), subInp = el('mt-sub');
@@ -2443,7 +2526,10 @@ const Modals = {
     if (id) {
       const t = Store.data.transactions.find(x => x.id === id); if (!t) return;
       this.setTxnType(t.type); el('mt-date').value = t.date; el('mt-amt').value = t.amount;
-      el('mt-cat').value = t.category; this.onCatChange(false); el('mt-sub').value = t.subCategory || '';
+      if (t.category && ![...el('mt-cat').options].some(o => o.value === t.category)) {
+        const opt = document.createElement('option'); opt.value = t.category; opt.textContent = t.category; el('mt-cat').appendChild(opt);
+      }
+      el('mt-cat').value = t.category; el('mt-sub').value = t.subCategory || ''; this.onCatChange(false);
       el('mt-via').value = t.via; this.guardTransfer(); el('mt-to').value = t.to || ''; el('mt-note').value = t.note || '';
       if (el('mt-reimb')) el('mt-reimb').checked = !!t.reimbursable;
       if (el('mt-from-res')) el('mt-from-res').checked = !!t.fromReserve;
@@ -2552,8 +2638,23 @@ const Modals = {
       el('s-cyc-preview').innerHTML = `<strong>${MS[Store.month]} ${Store.year} Window:</strong> ${DateUtil.pretty(s)} &rarr; ${DateUtil.pretty(e)} (${days} days)`;
     }
   },
+  toggleIconDrawer(force) {
+    const d = el('mb-icon-drawer'); if (!d) return;
+    const open = force !== undefined ? force : (d.style.display === 'none');
+    d.style.display = open ? 'block' : 'none';
+  },
   renderBudgetIconGrid(selected = '') {
-    const grid = el('mb-icon-grid'); if (!grid) return;
+    const grid = el('mb-icon-grid');
+    const icObj = selected && CAT_ICON_LIST[selected];
+    if (el('mb-icon-prev')) {
+      el('mb-icon-prev').innerHTML = icObj
+        ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${icObj.svg}</svg>`
+        : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/></svg>`;
+      el('mb-icon-prev').style.background = icObj ? icObj.bg : 'var(--surface-2)';
+      el('mb-icon-prev').style.color = icObj ? icObj.col : 'var(--muted)';
+    }
+    if (el('mb-icon-lbl')) el('mb-icon-lbl').textContent = icObj ? icObj.lbl : 'Pick icon';
+    if (!grid) return;
     grid.innerHTML = Object.entries(CAT_ICON_LIST).map(([key, ic]) =>
       `<button type="button" class="ico-btn ${selected === key ? 'sel' : ''}" title="${esc(ic.lbl)}" aria-label="${esc(ic.lbl)}" onclick="Modals.pickBudgetIcon(${escJs(key)})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic.svg}</svg></button>`
     ).join('');
@@ -2561,6 +2662,7 @@ const Modals = {
   pickBudgetIcon(key) {
     if (el('mb-icon')) el('mb-icon').value = key;
     this.renderBudgetIconGrid(key);
+    this.toggleIconDrawer(false);
   },
   openBudget(idx = null, sysKey = null) {
     this.editBgtIdx = sysKey ? null : idx;
@@ -2608,6 +2710,7 @@ const Modals = {
     if (el('mb-roll')) el('mb-roll').value = sysKey ? (b.rawRollover || '') : (b.rollover || '');
     if (el('mb-icon')) el('mb-icon').value = b.icon || '';
     this.renderBudgetIconGrid(b.icon || '');
+    this.toggleIconDrawer(false);
     el('mb-isp').checked = !sysKey && !!b.isPreset; el('mb-psub').value = b.presetSub || ''; el('mb-pvia').value = b.presetVia || Store.primaryBank();
     el('mb-subs-list').innerHTML = '';
     (b.subs || []).forEach(s => this.addBudgetSubRow(s.name, s.amount, s.refType || '', s.refId || '', !!s.isFixed));
@@ -4811,12 +4914,20 @@ const Actions = {
     Store.save(); Modals.close('m-rec'); Modals.close('m-stmt'); App.render(); UI.toast(`Reconciled ${id} by ${UI.mask(UI.inr(diff))}`);
   },
   toggleCF(cat, on) {
+    const b = Store.data.budgets.find(x => x.category === cat);
+    if (b && (b.rollover === 'reset' || b.rollover === 'sweep' || b.rollover === 'rollover')) {
+      UI.toast(`${cat} is excluded by its unused-amount rule`, 'err');
+      App.render(); return;
+    }
     let t = Store.data.settings.cfTargets || [];
     if (on && !t.includes(cat)) t.push(cat); else if (!on) t = t.filter(x => x !== cat);
     Store.data.settings.cfTargets = t; Store.save(); App.render();
   },
   setAllCF(selectAll) {
-    Store.data.settings.cfTargets = selectAll ? Store.data.budgets.map(b => b.category) : [];
+    const eligible = Store.data.budgets
+      .filter(b => b.rollover !== 'reset' && b.rollover !== 'sweep' && b.rollover !== 'rollover')
+      .map(b => b.category);
+    Store.data.settings.cfTargets = selectAll ? eligible : [];
     Store.save(); App.render();
   },
   saveBudget() {
@@ -5365,45 +5476,46 @@ const Actions = {
     const set = (id, v) => { if (el(id)) el(id).checked = !!v; };
     if (preset === 'txns') {
       set('rs-txns', true); set('rs-bal', false); set('rs-commit', false);
-      set('rs-keep-bgt', true); set('rs-keep-acc', true); set('rs-keep-rules', true); set('rs-profile', false);
+      set('rs-bgt', false); set('rs-acc', false); set('rs-rules', false); set('rs-profile', false);
     } else if (preset === 'full') {
       set('rs-txns', true); set('rs-bal', true); set('rs-commit', true);
-      set('rs-keep-bgt', false); set('rs-keep-acc', false); set('rs-keep-rules', false); set('rs-profile', true);
+      set('rs-bgt', true); set('rs-acc', true); set('rs-rules', true); set('rs-profile', true);
     } else {
       set('rs-txns', true); set('rs-bal', true); set('rs-commit', true);
-      set('rs-keep-bgt', true); set('rs-keep-acc', true); set('rs-keep-rules', true); set('rs-profile', false);
+      set('rs-bgt', false); set('rs-acc', false); set('rs-rules', false); set('rs-profile', false);
     }
     this.updateResetSummary();
   },
   updateResetSummary() {
     const out = el('rs-summary');
     if (!out) return;
-    const clr = [], keep = [];
-    if (el('rs-txns').checked) clr.push('transactions & inbox');
-    if (el('rs-bal').checked) clr.push('opening balances & card dues');
-    if (el('rs-commit').checked) clr.push('loans, RDs & events');
-    if (!el('rs-keep-bgt').checked) clr.push('budgets'); else keep.push('budgets');
-    if (!el('rs-keep-acc').checked) clr.push('accounts & cards'); else keep.push('accounts & cards');
-    if (!el('rs-keep-rules').checked) clr.push('rules & templates'); else keep.push('rules & templates');
-    if (el('rs-profile').checked) clr.push('profile');
-    out.textContent = (clr.length ? `Will clear: ${clr.join(', ')}.` : 'Nothing selected to clear.') + (keep.length ? ` Will keep: ${keep.join(', ')}.` : '');
+    const del = [], keep = [];
+    const chk = (id, lbl) => { if (el(id) && el(id).checked) del.push(lbl); else keep.push(lbl); };
+    chk('rs-txns', 'transactions & inbox');
+    chk('rs-bal', 'opening balances & dues');
+    chk('rs-commit', 'loans, RDs & reserves');
+    chk('rs-bgt', 'budgets');
+    chk('rs-acc', 'accounts & cards');
+    chk('rs-rules', 'rules & templates');
+    chk('rs-profile', 'profile');
+    out.innerHTML = `<div class="rs-sum-del">Will delete: ${del.length ? del.join(', ') : 'nothing'}</div><div class="rs-sum-keep">Will keep: ${keep.length ? keep.join(', ') : 'nothing'}</div>`;
   },
   async executeReset() {
     const clrTxns = el('rs-txns').checked;
     const clrBal = el('rs-bal').checked;
     const clrCommit = el('rs-commit').checked;
-    const keepBgt = el('rs-keep-bgt').checked;
-    const keepAcc = el('rs-keep-acc').checked;
-    const keepRules = el('rs-keep-rules').checked;
+    const keepBgt = !el('rs-bgt').checked;
+    const keepAcc = !el('rs-acc').checked;
+    const keepRules = !el('rs-rules').checked;
     const clrProfile = el('rs-profile').checked;
     if (!clrTxns && !clrBal && !clrCommit && keepBgt && keepAcc && keepRules && !clrProfile) {
-      UI.toast('Select at least one item to reset', 'err'); return;
+      UI.toast('Select at least one item to delete', 'err'); return;
     }
     const isFull = clrTxns && clrBal && clrCommit && !keepBgt && !keepAcc && !keepRules && clrProfile;
     const msg = isFull
-      ? 'This will wipe EVERYTHING in Google Sheets and local storage.'
+      ? 'This will delete EVERYTHING in Google Sheets and local storage.'
       : el('rs-summary').textContent;
-    if (!(await UI.confirm('Confirm Reset', msg))) return;
+    if (!(await UI.confirm('Confirm Delete', msg))) return;
 
     Store.cancelPendingSave();
     const prev = JSON.parse(JSON.stringify(Store.data || Store.blankState()));
@@ -5826,6 +5938,7 @@ const App = {
     el('yearSel').innerHTML = '';
     for (let y = cy - 3; y <= cy + 1; y++) el('yearSel').innerHTML += `<option value="${y}"${y===Store.year?' selected':''}>'${String(y).slice(-2)}</option>`;
     el('monthSel').innerHTML = MSH.map((m, i) => `<option value="${i}"${i===Store.month?' selected':''}>${m}</option>`).join('');
+    if (el('periodLbl')) el('periodLbl').textContent = `${MSH[Store.month]} '${String(Store.year).slice(-2)}`;
     el('ev-mo').innerHTML = MS.map((m, i) => `<option value="${i}">${m}</option>`).join('');
     el('envDot').className = 'env-dot' + (IS_GAS ? '' : ' local');
 
@@ -5842,7 +5955,17 @@ const App = {
 
     // Flush pending debounced GAS saves when tab is backgrounded or closed
     window.addEventListener('pagehide', () => Store.flush());
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Store.flush(); });
+    // Auto-lock when returning after app was backgrounded >= 30s (real mobile fintech security!)
+    let _hiddenAt = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        Store.flush();
+        _hiddenAt = Date.now();
+      } else if (document.visibilityState === 'visible' && _hiddenAt && typeof PinLock !== 'undefined' && PinLock.enabled && !PinLock.locked) {
+        if ((Date.now() - _hiddenAt) >= 30000) PinLock.lock();
+        _hiddenAt = 0;
+      }
+    });
 
     document.addEventListener('click', () => {
       UI.closeMenus();
@@ -5920,13 +6043,14 @@ const App = {
     }
     Store.year = y; Store.month = m;
     el('yearSel').value = y; el('monthSel').value = m;
+    if (el('periodLbl')) el('periodLbl').textContent = `${MSH[m]} '${String(y).slice(-2)}`;
     Views.txnPage = 1; this.render();
   },
   onPeriodChange() { Store.year = parseInt(el('yearSel').value); Store.month = parseInt(el('monthSel').value); Views.txnPage = 1; this.render(); },
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '46',
+  APP_BUILD_VER: '48',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })

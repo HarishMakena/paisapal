@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=46"></script>
-<script src="cloud-api.js?v=46"></script>
-<link rel="stylesheet" href="styles.css?v=46">
+<script src="config.js?v=48"></script>
+<script src="cloud-api.js?v=48"></script>
+<link rel="stylesheet" href="styles.css?v=48">
 </head>
 <body>
 
@@ -110,10 +110,11 @@
         <svg id="privEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
       <div class="period-group period-compact">
-        <button class="cyc-nav-btn" onclick="App.shiftMonth(-1)" title="Previous Cycle" aria-label="Previous Cycle">&lsaquo;</button>
-        <select id="monthSel" onchange="App.onPeriodChange()" aria-label="Month"></select>
-        <select id="yearSel" onchange="App.onPeriodChange()" aria-label="Year"></select>
-        <button class="cyc-nav-btn" onclick="App.shiftMonth(1)" title="Next Cycle" aria-label="Next Cycle">&rsaquo;</button>
+        <button type="button" class="cyc-nav-btn" onclick="App.shiftMonth(-1)" title="Previous Cycle" aria-label="Previous Cycle">&lsaquo;</button>
+        <button type="button" class="period-pill-btn" id="periodBtn" onclick="event.stopPropagation();UI.togglePeriodPop(this)" aria-label="Select month and year"><span id="periodLbl">Dec '26</span></button>
+        <button type="button" class="cyc-nav-btn" onclick="App.shiftMonth(1)" title="Next Cycle" aria-label="Next Cycle">&rsaquo;</button>
+        <select id="monthSel" style="display:none" onchange="App.onPeriodChange()" aria-hidden="true"></select>
+        <select id="yearSel" style="display:none" onchange="App.onPeriodChange()" aria-hidden="true"></select>
       </div>
       <button class="btn btn-primary desk-add-btn" onclick="Modals.openTxn()" title="Add Transaction (Shortcut: N)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -534,7 +535,14 @@
     <span>Privacy Mode (Mask ₹)</span>
     <label class="switch"><input type="checkbox" id="sh-priv" onchange="Actions.setPrivacy(this.checked)"><span class="slider"></span></label>
   </div>
+  <div class="sheet-row" id="sh-lock-row" style="display:none">
+    <span>Lock App Now</span>
+    <button type="button" class="btn btn-ghost btn-xs" onclick="UI.toggleSheet(false);PinLock.lock()">Lock</button>
+  </div>
 </div>
+
+<!-- Compact Month & Year Picker Popover (v47) -->
+<div class="period-pop" id="periodPop" onclick="event.stopPropagation()"></div>
 
 <!-- Floating Column Filter Popover -->
 <div class="col-pop" id="colPop" onclick="event.stopPropagation()"></div>
@@ -881,10 +889,17 @@
         <div class="fg"><label>Category</label><input type="text" id="mb-cat" placeholder="e.g. Bills"></div>
         <div class="fg"><label>Type</label><select id="mb-cls"><option value="Need">Need (Essential)</option><option value="Want">Want (Discretionary)</option></select></div>
         <div class="fg"><label>Monthly Budget (&#8377;)</label><input type="number" id="mb-amt" min="0" step="1"></div>
-        <div class="fg full">
-          <label>Icon <span class="card-sub" style="text-transform:none;font-weight:500">(scroll for 32 icons)</span></label>
+        <div class="fg">
+          <label>Icon</label>
           <input type="hidden" id="mb-icon" value="">
-          <div class="ico-grid" id="mb-icon-grid" style="max-height:132px;overflow-y:auto;padding-right:2px"></div>
+          <button type="button" class="ico-pick-btn" id="mb-icon-btn" onclick="Modals.toggleIconDrawer()">
+            <span id="mb-icon-prev" class="ico-pick-prev"></span>
+            <span id="mb-icon-lbl" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Default</span>
+            <span style="font-size:.7rem;color:var(--muted)">&#9662;</span>
+          </button>
+        </div>
+        <div class="fg full" id="mb-icon-drawer" style="display:none">
+          <div class="ico-grid" id="mb-icon-grid" style="max-height:132px;overflow-y:auto;padding:8px;border-radius:10px;background:var(--surface);border:1px solid var(--border)"></div>
         </div>
         <div class="fg full adv-only"><label>Unused Amount Rule</label>
           <select id="mb-roll">
@@ -1245,33 +1260,33 @@
   </div>
 </div>
 
-<!-- 12b. Smart Selective Factory Reset Modal (v39) -->
+<!-- 12b. Clean Selective Reset Modal (v47 — Checked ALWAYS means DELETE) -->
 <div class="ov" id="m-reset" style="z-index:1060" onclick="if(event.target===this)Modals.close('m-reset')">
-  <div class="modal" role="dialog" aria-modal="true" style="max-width:450px">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:440px">
     <div class="m-hdr">
-      <div><h3>Reset Workspace</h3><p>Choose exactly what to clear and what to keep</p></div>
+      <div><h3>Reset Data</h3><p>Checked items are deleted. Unchecked items stay safe.</p></div>
       <button class="m-x" aria-label="Close" onclick="Modals.close('m-reset')">&times;</button>
     </div>
     <div class="m-body">
       <div class="rs-presets">
         <button type="button" class="mat-chip" onclick="Actions.applyResetPreset('txns')">Txns Only</button>
-        <button type="button" class="mat-chip" onclick="Actions.applyResetPreset('structure')">Keep Budgets &amp; Accounts</button>
-        <button type="button" class="mat-chip" style="border-color:var(--rose-border);color:var(--rose)" onclick="Actions.applyResetPreset('full')">Full Wipe</button>
+        <button type="button" class="mat-chip" onclick="Actions.applyResetPreset('structure')">Fresh Start</button>
+        <button type="button" class="mat-chip" style="border-color:var(--rose-border);color:var(--rose)" onclick="Actions.applyResetPreset('full')">Delete Everything</button>
       </div>
       <div class="rs-list">
-        <label class="rs-opt"><input type="checkbox" id="rs-txns" checked onchange="Actions.updateResetSummary()"><span><strong>Clear all transactions &amp; Gmail Review Inbox</strong><small>Removes logged entries &amp; staged alerts</small></span></label>
-        <label class="rs-opt"><input type="checkbox" id="rs-bal" checked onchange="Actions.updateResetSummary()"><span><strong>Reset opening balances &amp; card dues to ₹0</strong><small>Sets starting bank cash &amp; CC opening due to zero</small></span></label>
-        <label class="rs-opt"><input type="checkbox" id="rs-commit" checked onchange="Actions.updateResetSummary()"><span><strong>Clear Loans, RDs &amp; Annual Sinking Funds</strong><small>Removes EMI loans, recurring deposits &amp; annual reserves</small></span></label>
-        <label class="rs-opt"><input type="checkbox" id="rs-keep-bgt" checked onchange="Actions.updateResetSummary()"><span><strong>Keep Budget categories, icons &amp; limits</strong><small>Preserves your monthly allocations &amp; subcategories</small></span></label>
-        <label class="rs-opt"><input type="checkbox" id="rs-keep-acc" checked onchange="Actions.updateResetSummary()"><span><strong>Keep Accounts &amp; Credit Cards</strong><small>Preserves bank/card names, Last-4 digits &amp; due dates</small></span></label>
-        <label class="rs-opt"><input type="checkbox" id="rs-keep-rules" checked onchange="Actions.updateResetSummary()"><span><strong>Keep Gmail rules &amp; split templates</strong><small>Preserves auto-categorize rules &amp; transfer splits</small></span></label>
-        <label class="rs-opt"><input type="checkbox" id="rs-profile" onchange="Actions.updateResetSummary()"><span><strong>Reset profile &amp; re-run Welcome Setup</strong><small>Clears display name &amp; salary cycle settings</small></span></label>
+        <label class="rs-opt"><input type="checkbox" id="rs-txns" checked onchange="Actions.updateResetSummary()"><span><strong>Delete transactions &amp; Gmail inbox</strong><small>Clears all logged entries &amp; pending alerts</small></span></label>
+        <label class="rs-opt"><input type="checkbox" id="rs-bal" checked onchange="Actions.updateResetSummary()"><span><strong>Reset opening balances &amp; card dues to &#8377;0</strong><small>Keeps accounts &amp; cards, zeroes starting balances</small></span></label>
+        <label class="rs-opt"><input type="checkbox" id="rs-commit" checked onchange="Actions.updateResetSummary()"><span><strong>Delete loans, RDs &amp; planned reserves</strong><small>Clears EMIs, recurring deposits &amp; annual reserves</small></span></label>
+        <label class="rs-opt"><input type="checkbox" id="rs-bgt" onchange="Actions.updateResetSummary()"><span><strong>Delete budget categories &amp; limits</strong><small>Unchecked keeps your icons, limits &amp; subcategories</small></span></label>
+        <label class="rs-opt"><input type="checkbox" id="rs-acc" onchange="Actions.updateResetSummary()"><span><strong>Delete bank accounts &amp; credit cards</strong><small>Unchecked keeps account names &amp; Last-4 digits</small></span></label>
+        <label class="rs-opt"><input type="checkbox" id="rs-rules" onchange="Actions.updateResetSummary()"><span><strong>Delete Gmail rules &amp; split templates</strong><small>Unchecked keeps saved merchant rules &amp; splits</small></span></label>
+        <label class="rs-opt"><input type="checkbox" id="rs-profile" onchange="Actions.updateResetSummary()"><span><strong>Reset profile &amp; welcome setup</strong><small>Clears name &amp; salary cycle settings</small></span></label>
       </div>
       <div class="rs-sum" id="rs-summary"></div>
     </div>
     <div class="m-foot">
       <button type="button" class="btn btn-ghost" onclick="Modals.close('m-reset')">Cancel</button>
-      <button type="button" class="btn btn-danger" onclick="Actions.executeReset()">Reset Selected</button>
+      <button type="button" class="btn btn-danger" onclick="Actions.executeReset()">Delete Selected</button>
     </div>
   </div>
 </div>
@@ -1386,6 +1401,6 @@
   </div>
 </div>
 
-<script src="app.js?v=46"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>

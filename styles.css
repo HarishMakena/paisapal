@@ -1117,6 +1117,36 @@ body[data-mode="simple"] .adv-only{display:none!important}
 .ptr-ind.show{height:38px;opacity:1}
 .ptr-spin{width:13px;height:13px;border-radius:50%;border:2px solid var(--border-strong);border-top-color:var(--accent);display:inline-block}
 .ptr-ind.busy .ptr-spin{animation:spin360 .7s linear infinite}
+/* ===== v47 PERIOD POPOVER, SAVINGS STYLE, LIVE RULE BAR & CLEAN LOCK ===== */
+.tb-lock-pill{display:none!important}
+.period-pill-btn{border:none;background:transparent;color:var(--text);font-size:.8rem;font-weight:700;padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;letter-spacing:-.01em;transition:.12s}
+.period-pill-btn:hover{background:var(--card);color:var(--accent)}
+.period-pop{position:fixed;z-index:550;display:none;width:238px;max-width:calc(100vw - 16px);background:var(--card);border:1px solid var(--border-strong);border-radius:13px;box-shadow:var(--shadow-lg);padding:11px}
+.period-pop.open{display:block}
+.pp-yr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-weight:800;font-size:.86rem}
+.pp-yr button{width:28px;height:28px;border:1px solid var(--border);background:var(--surface);border-radius:7px;cursor:pointer;font-size:.95rem;color:var(--text)}
+.pp-yr button:hover{border-color:var(--accent);color:var(--accent)}
+.pp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.pp-m{border:1px solid var(--border);background:var(--surface);color:var(--text-2);border-radius:7px;padding:7px 4px;font-size:.75rem;font-weight:600;cursor:pointer;transition:.12s}
+.pp-m:hover{border-color:var(--accent);color:var(--accent)}
+.pp-m.sel{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.amt-s{color:#0d9488;font-weight:700}
+.t-sav{background:rgba(13,148,136,.13);color:#0d9488;border:1px solid rgba(13,148,136,.28)}
+.rb-wrap{display:flex;flex-direction:column;gap:7px;width:100%}
+.rb-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.rb-cmp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.72rem}
+.rb-chip{padding:3px 8px;border-radius:99px;background:var(--surface);border:1px solid var(--border);font-weight:600;color:var(--text-2)}
+.rb-chip.ok{background:var(--emerald-soft);border-color:var(--emerald-border);color:var(--emerald)}
+.rb-chip.warn{background:var(--amber-soft);border-color:var(--amber-border);color:var(--amber)}
+.rb-chip.over{background:var(--rose-soft);border-color:var(--rose-border);color:var(--rose)}
+.rs-sum-del{color:var(--rose);margin-bottom:3px}
+.rs-sum-keep{color:var(--emerald)}
+/* ===== v48 COMPACT ICON PICKER TRIGGER & LOCKED LEFTOVER OPTS ===== */
+.ico-pick-btn{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font-size:.82rem;font-weight:600;cursor:pointer;min-height:36px;transition:.13s}
+.ico-pick-btn:hover{border-color:var(--accent);background:var(--accent-soft)}
+.ico-pick-prev{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:var(--surface-2);color:var(--accent);flex-shrink:0}
+.ms-opt.locked{opacity:.52;cursor:not-allowed}
+.ms-opt.locked input{cursor:not-allowed}
 @media(max-width:720px){
   .bgt-m-card{padding:13px 14px;border-radius:13px}
   .bgt-m-top{min-height:36px}
