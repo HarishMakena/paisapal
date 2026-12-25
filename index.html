@@ -10,8 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=34"></script>
-<script src="cloud-api.js?v=34"></script>
+<script src="config.js?v=35"></script>
+<script src="cloud-api.js?v=35"></script>
 <style>
 /* ==========================================================================
    PAISAPAL v20 — PRIVATE BANKING FINTECH DESIGN SYSTEM
@@ -628,7 +628,7 @@ tbody tr:hover{background:var(--surface)}
   .onboard-steps{grid-template-columns:1fr}
   .tb-sync-txt{display:none}
   .bgt-actions{width:100%;display:grid!important;grid-template-columns:1fr 1fr;gap:6px!important}
-  .bgt-actions .ms-wrap,.bgt-actions .btn{width:100%}
+  .bgt-actions .ms-wrap,.bgt-actions .btn,.bgt-actions .bgt-sort-sel{width:100%}
   .ms-menu{right:auto;left:0;width:250px}
 }
 @media(max-width:640px){
@@ -7355,7 +7355,8 @@ const WebAuth = {
   continueLast() {
     const last = this.getLastUser();
     if (!last || !last.email) { this.signInGoogle('select_account'); return; }
-    this.signInGoogle('', last.email);
+    // Use select_account + hint (not empty prompt) so mobile multi-account browsers never fail after 1h token expiry
+    this.signInGoogle('select_account', last.email);
   },
   maybeAutoSyncGmail() {
     if (!this.isCloud() || !CloudAPI.hasGmailScope()) return;
