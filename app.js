@@ -2922,7 +2922,7 @@ const Modals = {
     if (tab === 'about') this.populateAbout();
   },
   populateAbout() {
-    if (el('ab-ver')) el('ab-ver').textContent = 'v' + (App.APP_BUILD_VER || '42');
+    if (el('ab-ver')) el('ab-ver').textContent = 'v' + (App.APP_BUILD_VER || '1.58');
     if (el('ab-storage')) el('ab-storage').textContent = (typeof WebAuth !== 'undefined' && WebAuth.isCloud()) ? 'Google Drive (PaisaPal_Database)' : (IS_GAS ? 'Google Drive (Apps Script)' : 'Local Demo');
     if (el('ab-acc')) el('ab-acc').textContent = Store.userEmail || 'Not signed in';
     if (el('ab-gmail')) el('ab-gmail').textContent = (typeof CloudAPI !== 'undefined' && CloudAPI.hasGmailScope && CloudAPI.hasGmailScope()) ? 'Authorized' : 'Not connected';
@@ -6833,7 +6833,7 @@ const App = {
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '59',
+  APP_BUILD_VER: '1.58',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })
