@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=58"></script>
-<script src="cloud-api.js?v=58"></script>
-<link rel="stylesheet" href="styles.css?v=58">
+<script src="config.js?v=59"></script>
+<script src="cloud-api.js?v=59"></script>
+<link rel="stylesheet" href="styles.css?v=59">
 </head>
 <body>
 
@@ -1406,7 +1406,7 @@
   </div>
 </div>
 
-<!-- 12b. KPI Drill-Down Modal (v1.5 — Exact Dues, Cycle Savings & Safe-to-Spend breakdown) -->
+<!-- 12b. KPI Drill-Down Modal (v54 — Exact Dues, Cycle Savings & Safe-to-Spend breakdown) -->
 <div class="ov" id="m-drill" onclick="if(event.target===this)Modals.close('m-drill')">
   <div class="modal" role="dialog" aria-modal="true" style="max-width:520px">
     <div class="m-hdr">
@@ -1420,9 +1420,9 @@
   </div>
 </div>
 
-<!-- 12c. Consolidated 1-Page Yearly / Quarterly Report Modal (v1.5) -->
+<!-- 12c. Consolidated 1-Page Yearly / Quarterly Report Modal (v58) -->
 <div class="ov" id="m-report" onclick="if(event.target===this)Modals.close('m-report')">
-  <div class="modal" role="dialog" aria-modal="true" style="max-width:780px">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:980px">
     <div class="m-hdr">
       <div><h3 id="rp-title">Executive Report</h3><p id="rp-sub">Ready for Print / Save as PDF</p></div>
       <button class="m-x" aria-label="Close" onclick="Modals.close('m-report')">&times;</button>
@@ -1468,11 +1468,11 @@
   </div>
 </div>
 
-<script src="app.js?v=58"></script>
+<script src="app.js?v=59"></script>
 <script>
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
   window.addEventListener('load', function() {
-    navigator.serviceWorker.register('./sw.js?v=58').catch(function() {});
+    navigator.serviceWorker.register('./sw.js?v=59').catch(function() {});
   });
 }
 </script>

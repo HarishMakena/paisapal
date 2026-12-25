@@ -759,8 +759,8 @@ tbody tr:hover{background:var(--surface)}
   #m-report .modal{max-width:100%!important;width:100%!important;max-height:none!important;border:none!important;box-shadow:none!important;margin:0!important}
   #m-report .m-hdr,#m-report .m-foot{display:none!important}
   #m-report .m-body{background:#fff!important;padding:0!important;overflow:visible!important}
-  #rp-sheet{border:none!important;box-shadow:none!important;border-radius:0!important;padding:12mm!important}
-  @page{size:A4 portrait;margin:0}
+  #rp-sheet{border:none!important;box-shadow:none!important;border-radius:0!important;padding:10mm 12mm!important}
+  @page{size:A4 landscape;margin:0}
 }
 
 /* ===== v21 PALETTE SWATCHES, SIMPLE/ADVANCED DISCLOSURE & SYNC INTERVAL ===== */
@@ -827,19 +827,18 @@ body[data-mode="simple"] .adv-only{display:none!important}
 .bento-sub>.card{margin-bottom:0;display:flex;flex-direction:column;height:100%}
 .bento-budget{margin-bottom:0;display:flex;flex-direction:column;min-height:0}
 .bento-budget-list{flex:1;overflow-y:visible;padding-right:2px}
-.bento-budget-list.scrollable{max-height:460px;overflow-y:auto;padding-right:4px}
-/* Compact Category Breakdown Donut + Side Legend (no amount — shown in tooltip!) */
-.donut-split{display:flex;align-items:center;gap:12px;flex:1;min-height:150px}
-.donut-wrap{position:relative;width:138px;height:138px;flex:0 0 138px}
+.bento-budget-list.scrollable{max-height:620px;overflow-y:auto;padding-right:4px}
+/* Compact Category Breakdown Donut + Horizontal Bottom Legend (name only — % & ₹ in tooltip!) */
+.donut-split{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;flex:1;min-height:150px}
+.donut-wrap{position:relative;width:138px;height:138px;flex:0 0 138px;margin:0 auto}
 .donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;padding:8px}
 .donut-center strong{font-size:.82rem;font-weight:800;line-height:1.15;color:var(--text)}
 .donut-center span{font-size:.58rem;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:.03em;margin-top:2px}
-.donut-leg{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;max-height:175px;overflow-y:auto;padding-right:2px}
-.dl-row{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:7px;cursor:pointer;font-size:.74rem;transition:.12s}
-.dl-row:hover{background:var(--surface)}
-.dl-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
-.dl-nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--text)}
-.dl-pct{font-size:.69rem;color:var(--muted);font-weight:700;white-space:nowrap}
+.donut-leg{width:100%;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 8px}
+.dl-row{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:99px;cursor:pointer;font-size:.7rem;transition:.12s;background:var(--surface);border:1px solid var(--border)}
+.dl-row:hover{background:var(--accent-soft);border-color:var(--accent-ring)}
+.dl-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.dl-nm{white-space:nowrap;font-weight:600;color:var(--text)}
 /* Ultra-clean Top 5 / Recent Expenses Rows: Category, SubCategory & Amount only */
 .top-list{list-style:none;display:flex;flex-direction:column;gap:2px;flex:1}
 .top-list li{display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:10px;cursor:pointer;transition:background .12s;border-bottom:none}

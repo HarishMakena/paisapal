@@ -1591,7 +1591,7 @@ const Views = {
       </div>
     </div>` : '';
     const bvcEl = el('dash-bvc');
-    if (bvcEl) bvcEl.classList.toggle('scrollable', sortedBList.length > 9);
+    if (bvcEl) bvcEl.classList.toggle('scrollable', sortedBList.length > 16);
     bvcEl.innerHTML = (sortedBList.length ? sortedBList.map(b => {
       const sp = dSpentOf(b), pct = b.eff > 0 ? Math.round(sp / b.eff * 100) : (sp > 0 ? 100 : 0);
       const col = b.isSavings ? (b.isReserve ? 'var(--amber)' : 'var(--teal)') : (pct > 100 ? 'var(--rose)' : pct >= 80 ? 'var(--amber)' : 'var(--accent)');
@@ -1631,10 +1631,9 @@ const Views = {
       el('dash-cat-leg').innerHTML = cats.length
         ? cats.map(([c, v], idx) => {
             const pct = catSum > 0 ? Math.round(v / catSum * 100) : 0;
-            return `<div class="dl-row" title="${esc(c)}: ${UI.mask(UI.inr(v))}" onclick="event.stopPropagation();Router.go('transactions',{cat:${escJs(c)}})">
+            return `<div class="dl-row" title="${esc(c)}: ${UI.mask(UI.inr(v))} (${pct}%)" onclick="event.stopPropagation();Router.go('transactions',{cat:${escJs(c)}})">
               <span class="dl-dot" style="background:${PALETTE[idx % PALETTE.length]}"></span>
               <span class="dl-nm">${esc(c)}</span>
-              <span class="dl-pct">${pct}%</span>
             </div>`;
           }).join('')
         : '<div class="card-sub">Log expenses to see breakdown</div>';
@@ -6196,7 +6195,7 @@ const Actions = {
     const sheet = el('rp-sheet');
     if (!sheet) return;
     const meta = Modals._lastReportMeta || { file: 'PaisaPal_Report.html', title: 'PaisaPal Report' };
-    const doc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><style>body{margin:0;padding:18px;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;color:#0f172a}.rp-sheet{max-width:780px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:22px 24px}.rp-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:12px;border-bottom:2px solid #0f4c3a;margin-bottom:14px}.rp-brand{font-size:1.15rem;font-weight:800;color:#0f4c3a}.rp-meta{font-size:.72rem;color:#64748b;text-align:right;line-height:1.45}.rp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.rp-kpi{padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0}.rp-kpi .l{font-size:.62rem;font-weight:700;text-transform:uppercase;color:#64748b}.rp-kpi .v{font-size:1.05rem;font-weight:800;margin-top:3px}.rp-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-bottom:12px}.rp-sec-t{font-size:.68rem;font-weight:800;text-transform:uppercase;color:#0f4c3a;margin:0 0 7px}.rp-tbl{width:100%;border-collapse:collapse;font-size:.72rem}.rp-tbl th,.rp-tbl td{padding:5px 6px;border-bottom:1px solid #e2e8f0;text-align:left}.rp-tbl th{background:#f1f5f9;font-size:.66rem;text-transform:uppercase}.rp-tbl .num{text-align:right}.rp-bar-row{display:flex;align-items:center;gap:8px;font-size:.72rem;margin-bottom:5px}.rp-bar-track{flex:1;height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden}.rp-bar-fill{height:100%;background:#0f4c3a;border-radius:99px}.rp-foot{display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid #e2e8f0;font-size:.66rem;color:#64748b}.pr-btn{display:block;margin:0 auto 12px;padding:8px 18px;border:none;border-radius:99px;background:#0f4c3a;color:#fff;font-weight:700;cursor:pointer}@media print{body{background:#fff;padding:0}.rp-sheet{border:none;max-width:100%;padding:12mm}.pr-btn{display:none}@page{size:A4 portrait;margin:0}}</style></head><body><button class="pr-btn" onclick="window.print()">Print / Save PDF</button><div class="rp-sheet">${sheet.innerHTML}</div></body></html>`;
+    const doc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><style>body{margin:0;padding:18px;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;color:#0f172a}.rp-sheet{max-width:1020px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:22px 26px}.rp-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:12px;border-bottom:2px solid #0f4c3a;margin-bottom:14px}.rp-brand{font-size:1.15rem;font-weight:800;color:#0f4c3a}.rp-meta{font-size:.72rem;color:#64748b;text-align:right;line-height:1.45}.rp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.rp-kpi{padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0}.rp-kpi .l{font-size:.62rem;font-weight:700;text-transform:uppercase;color:#64748b}.rp-kpi .v{font-size:1.05rem;font-weight:800;margin-top:3px}.rp-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-bottom:12px}.rp-sec-t{font-size:.68rem;font-weight:800;text-transform:uppercase;color:#0f4c3a;margin:0 0 7px}.rp-tbl{width:100%;border-collapse:collapse;font-size:.72rem}.rp-tbl th,.rp-tbl td{padding:5px 6px;border-bottom:1px solid #e2e8f0;text-align:left}.rp-tbl th{background:#f1f5f9;font-size:.66rem;text-transform:uppercase}.rp-tbl .num{text-align:right}.rp-bar-row{display:flex;align-items:center;gap:8px;font-size:.72rem;margin-bottom:5px}.rp-bar-track{flex:1;height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden}.rp-bar-fill{height:100%;background:#0f4c3a;border-radius:99px}.rp-foot{display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid #e2e8f0;font-size:.66rem;color:#64748b}.pr-btn{display:block;margin:0 auto 12px;padding:8px 18px;border:none;border-radius:99px;background:#0f4c3a;color:#fff;font-weight:700;cursor:pointer}@media print{body{background:#fff;padding:0}.rp-sheet{border:none;max-width:100%;padding:10mm 12mm}.pr-btn{display:none}@page{size:A4 landscape;margin:0}}</style></head><body><button class="pr-btn" onclick="window.print()">Print / Save PDF (Landscape)</button><div class="rp-sheet">${sheet.innerHTML}</div></body></html>`;
     const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -6834,7 +6833,7 @@ const App = {
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '58',
+  APP_BUILD_VER: '59',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })

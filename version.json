@@ -1,4 +1,4 @@
 {
-  "version": "v1.5",
-  "note": "1-Page Yearly/Quarterly Consolidated Report (PDF/HTML), Service Worker offline cache, 429/5xx retry backoff, Gmail Reserve RD parity, Emergency Fund Runway & Close-Cycle Wizard"
+  "version": "59",
+  "note": "Horizontal name-only donut legends, remove premature Budget & Categories scrollbar, and switch 1-Page Report to A4 Landscape"
 }
