@@ -11,9 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=55"></script>
-<script src="cloud-api.js?v=55"></script>
-<link rel="stylesheet" href="styles.css?v=55">
+<script src="config.js?v=58"></script>
+<script src="cloud-api.js?v=58"></script>
+<link rel="stylesheet" href="styles.css?v=58">
 </head>
 <body>
 
@@ -379,10 +379,12 @@
               <div class="ms-menu" id="cfMenu" onclick="event.stopPropagation()"></div>
             </div>
             <button class="btn btn-ghost btn-sm bgt-desk-only" id="btnLogPresets" onclick="Actions.postAllPresets()">Fixed Bills</button>
+            <button class="btn btn-ghost btn-sm bgt-desk-only" onclick="Modals.openDrill('close')" title="Month-end checklist & sweep">Close Cycle</button>
             <button class="btn btn-ghost btn-sm bgt-desk-only" onclick="Modals.openAutoBudget()">Auto-Plan</button>
             <div class="more-menu-wrap bgt-mob-only">
               <button type="button" class="btn btn-ghost btn-sm" id="bgtMoreBtn" onclick="event.stopPropagation();UI.toggleDrop('bgtMoreMenu',this,'right')" aria-label="More budget options">&#8943; Options</button>
               <div class="more-drop" id="bgtMoreMenu" onclick="event.stopPropagation()">
+                <button type="button" class="md-item" onclick="el('bgtMoreMenu').classList.remove('open');Modals.openDrill('close')">Close Cycle Checklist</button>
                 <button type="button" class="md-item" onclick="el('bgtMoreMenu').classList.remove('open');Modals.openAutoBudget()">Auto-Plan (Chatbot)</button>
                 <button type="button" class="md-item" id="bm-presets-btn" onclick="el('bgtMoreMenu').classList.remove('open');Actions.postAllPresets()">Fixed Bills</button>
                 <button type="button" class="md-item" id="bm-expand-btn" onclick="el('bgtMoreMenu').classList.remove('open');UI.toggleAllBgtSubs()">Expand / Collapse</button>
@@ -410,7 +412,7 @@
       <div class="grid-eq">
         <div class="card" style="margin-bottom:0">
           <div class="card-hdr">
-            <div><div class="card-title">Budget vs Actual</div></div>
+            <div><div class="card-title">3-Month Trend vs Budget</div><div class="card-sub" id="bgt-trend-sub">Last 3 cycles · Click a month to view</div></div>
           </div>
           <div class="chart-h" style="height:260px"><canvas id="ch-bgt"></canvas></div>
         </div>
@@ -427,6 +429,22 @@
 
     <!-- ==================== VIEW 4: ANALYTICS ==================== -->
     <section class="view" id="view-analytics">
+      <div class="an-rpt-bar">
+        <div class="an-rpt-l">
+          <strong style="font-size:.82rem">Consolidated Report</strong>
+          <span class="card-sub">One-page printable PDF / HTML summary</span>
+        </div>
+        <div class="an-rpt-r">
+          <select id="rpt-period" class="bgt-sort-sel" aria-label="Report period">
+            <option value="year">Full Year</option>
+            <option value="q1">Q1 (Jan – Mar)</option>
+            <option value="q2">Q2 (Apr – Jun)</option>
+            <option value="q3">Q3 (Jul – Sep)</option>
+            <option value="q4">Q4 (Oct – Dec)</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" onclick="Modals.openReport()">1-Page Report</button>
+        </div>
+      </div>
       <div class="kpi-strip" id="an-kpis"></div>
 
       <div class="grid-2">
@@ -1402,6 +1420,24 @@
   </div>
 </div>
 
+<!-- 12c. Consolidated 1-Page Yearly / Quarterly Report Modal (v58) -->
+<div class="ov" id="m-report" onclick="if(event.target===this)Modals.close('m-report')">
+  <div class="modal" role="dialog" aria-modal="true" style="max-width:780px">
+    <div class="m-hdr">
+      <div><h3 id="rp-title">Executive Report</h3><p id="rp-sub">Ready for Print / Save as PDF</p></div>
+      <button class="m-x" aria-label="Close" onclick="Modals.close('m-report')">&times;</button>
+    </div>
+    <div class="m-body" style="background:var(--surface);padding:14px">
+      <div class="rp-sheet" id="rp-sheet"></div>
+    </div>
+    <div class="m-foot">
+      <button class="btn btn-ghost" onclick="Modals.close('m-report')">Close</button>
+      <button class="btn btn-ghost" onclick="Actions.downloadReportHTML()">Download HTML</button>
+      <button class="btn btn-primary" onclick="Actions.printReport()">Print / Save PDF</button>
+    </div>
+  </div>
+</div>
+
 <!-- 13. Luxury Minimal Google Sign-In Screen (v32 Web) -->
 <div class="auth-ov" id="auth-screen" role="dialog" aria-modal="true" aria-label="Sign in to PaisaPal">
   <div class="auth-card">
@@ -1432,6 +1468,13 @@
   </div>
 </div>
 
-<script src="app.js?v=55"></script>
+<script src="app.js?v=58"></script>
+<script>
+if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js?v=58').catch(function() {});
+  });
+}
+</script>
 </body>
 </html>

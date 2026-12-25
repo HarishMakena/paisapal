@@ -1,4 +1,4 @@
 {
-  "version": "1.5",
-  "note": "Compact 58px metallic CC cards, unified Desktop Action Needed bar + Mobile Bell icon, real dated-only dues inside cycle window, and fixed isPresetPaid matching"
+  "version": "58",
+  "note": "1-Page Yearly/Quarterly Consolidated Report (PDF/HTML), Service Worker offline cache, 429/5xx retry backoff, Gmail Reserve RD parity, Emergency Fund Runway & Close-Cycle Wizard"
 }

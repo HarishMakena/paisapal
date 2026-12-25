@@ -727,19 +727,19 @@ const Ledger = {
     if (!ptx.length) return 0;
     const inc = ptx.filter(t => t.type === 'Income').reduce((s, t) => s + t.amount, 0);
     if (inc <= 0) return 0;
-    const exp = ptx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation').reduce((s, t) => s + t.amount, 0);
+    const exp = ptx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve).reduce((s, t) => s + t.amount, 0);
     const sav = ptx.filter(t => t.type === 'Savings').reduce((s, t) => s + t.amount, 0);
     return Math.round(inc - exp - sav);
   },
   sweepSurplus(y, m) {
     const py = m === 0 ? y - 1 : y, pm = m === 0 ? 11 : m - 1;
-    const ptx = this.cycleTxns(py, pm).filter(t => t.type === 'Expense' && t.category !== 'Reconciliation');
+    const ptx = this.cycleTxns(py, pm).filter(t => t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve);
     if (!ptx.length) return 0;
     const pCat = {};
-    ptx.forEach(t => { pCat[t.category] = (pCat[t.category] || 0) + (Number(t.amount) || 0); });
+    ptx.forEach(t => { const k = String(t.category || '').trim().toLowerCase(); pCat[k] = (pCat[k] || 0) + (Number(t.amount) || 0); });
     return Math.round(Store.data.budgets
-      .filter(b => b.rollover === 'sweep' && pCat[b.category] !== undefined)
-      .reduce((s, b) => s + Math.max(0, (Number(b.amount) || 0) - pCat[b.category]), 0));
+      .filter(b => b.rollover === 'sweep' && pCat[String(b.category || '').trim().toLowerCase()] !== undefined)
+      .reduce((s, b) => s + Math.max(0, (Number(b.amount) || 0) - pCat[String(b.category || '').trim().toLowerCase()]), 0));
   },
   effectiveBudgets(y, m) {
     const list = Store.data.budgets.map((b, idx) => ({ ...b, idx, system:false, rawRollover: b.rollover || '', rollover: b.rollover || 'reset' }));
@@ -917,9 +917,9 @@ const Analytics = {
     const flags = [];
     const { cc } = Ledger.balancesUpTo(end);
     bList.forEach(b => {
-      const sp = catTot[b.category] || 0;
-      if (b.eff > 0 && sp > b.eff) flags.push({ sev:'high', title:`Over Budget: ${b.category} (+${UI.mask(UI.inr(sp - b.eff))})`, desc:`Spent ${UI.mask(UI.inr(sp))} against ${UI.mask(UI.inr(b.eff))} limit.` });
-      else if (!b.isPreset && b.eff > 0 && elapsed <= Math.ceil(totalDays / 2) && sp / b.eff >= 0.80) {
+      const sp = catTotNorm[String(b.category || '').trim().toLowerCase()] || 0;
+      if (!b.isSavings && b.eff > 0 && sp > b.eff) flags.push({ sev:'high', title:`Over Budget: ${b.category} (+${UI.mask(UI.inr(sp - b.eff))})`, desc:`Spent ${UI.mask(UI.inr(sp))} against ${UI.mask(UI.inr(b.eff))} limit.` });
+      else if (!b.isSavings && !b.isPreset && b.eff > 0 && elapsed <= Math.ceil(totalDays / 2) && sp / b.eff >= 0.80) {
         flags.push({ sev:'warn', title:`Fast Burn: ${b.category} (${Math.round(sp/b.eff*100)}%)`, desc:`Hit ${Math.round(sp/b.eff*100)}% of limit by Day ${elapsed}/${totalDays}.` });
       }
     });
@@ -1372,10 +1372,11 @@ const Views = {
 
     const avail = a.inc - a.totExp - a.sav - upcomingFixed;
     const safeDay = Math.max(0, Math.round(avail / a.remDays));
-    const sumCats = a.bList.filter(b => !b.isSavings).reduce((s, b) => s + b.eff, 0);
+    const sumCatsAll = a.bList.reduce((s, b) => s + b.eff, 0);
     const cap = Number(Store.data.settings.monthlyBudgetCap) || 0;
-    const totBgt = cap > 0 ? cap : sumCats;
-    const bgtUsed = a.totExp;
+    const totBgt = cap > 0 ? cap : sumCatsAll;
+    // Exact same used formula as Budget page (a.totExp ALREADY includes Reserves + a.sav = Wealth Savings/Investments)
+    const bgtUsed = a.totExp + a.sav;
     const pacePct = Math.min(100, Math.max(0, Math.round(a.elapsed / a.totalDays * 100)));
 
     UI.syncKpiEyes();
@@ -1490,9 +1491,11 @@ const Views = {
       } else if (settledBar) { settledBar.style.display = 'none'; }
     }
 
-    // Row 3 Left: Smooth Area Spending Curve
+    // Row 3 Left: Smooth Area Spending Curve (matches Cycle Expense: excludes fromReserve, includes Reserve set-asides!)
     const trend = [];
-    for (let m = 0; m < 12; m++) trend.push(Ledger.cycleTxns(Store.year, m).filter(t => t.type === 'Expense' && t.category !== 'Reconciliation').reduce((s, t) => s + t.amount, 0));
+    for (let m = 0; m < 12; m++) {
+      trend.push(Ledger.cycleTxns(Store.year, m).filter(t => (t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve) || (t.type === 'Savings' && Ledger.isReserveTxn(t))).reduce((s, t) => s + t.amount, 0));
+    }
     const bc = UI.brandColors();
     const lineCol = bc.accent;
     const canvas = el('ch-trend');
@@ -1547,14 +1550,39 @@ const Views = {
       </div>
       <span class="pill pill-${esc(topF.sev)}" onclick="event.stopPropagation();Router.go('analytics')"><strong>${esc(topF.title)}</strong></span>`;
 
-    // Right Bento Column: ALL Categories sorted by highest % used (scrollable cleanly at 10+)
+    // Right Bento Column: ALL Categories using EXACT same spentOf logic as Budget page!
+    const normD = s => String(s || '').trim().toLowerCase();
+    const dRdCat = (a.bList.find(b => b.sysKey === 'rds') || {}).category || 'Recurring Deposits';
+    const dResRdCat = (a.bList.find(b => b.sysKey === 'res_rds') || {}).category || 'Planned Reserve RDs';
+    const dOtherSavCat = (a.bList.find(b => b.sysKey === 'other_sav') || {}).category || 'Savings & Investments';
+    const dOtherResCat = (a.bList.find(b => b.sysKey === 'res_other') || {}).category || 'Reserves';
+    const dCustomSav = new Set(a.bList.filter(b => b.isSavings && !b.system).map(b => normD(b.category)));
+    const dCatTotN = {};
+    Object.entries(a.catTot || {}).forEach(([c, v]) => { const k = normD(c); dCatTotN[k] = (dCatTotN[k] || 0) + (Number(v) || 0); });
+    const dCustomSavTot = {};
+    let dRdSp = 0, dResRdSp = 0, dOthSavSp = 0, dOthResSp = 0;
+    a.tx.filter(t => t.type === 'Savings').forEach(t => {
+      const amt = Number(t.amount) || 0, tcN = normD(t.category), tsN = normD(t.subCategory);
+      const isCust = dCustomSav.has(tcN);
+      if (isCust) dCustomSavTot[tcN] = (dCustomSavTot[tcN] || 0) + amt;
+      const hitRD = Store.data.rds.find(r => (t.rdId && t.rdId === r.id) || (tsN && tsN === normD(r.name)));
+      if (hitRD) { if (hitRD.isReserve) dResRdSp += amt; else dRdSp += amt; }
+      else if (!isCust) { if (Ledger.isReserveTxn(t)) dOthResSp += amt; else dOthSavSp += amt; }
+    });
+    const dSpentOf = b => b.sysKey === 'rds' ? dRdSp
+      : b.sysKey === 'res_rds' ? dResRdSp
+      : b.sysKey === 'other_sav' ? dOthSavSp
+      : b.sysKey === 'res_other' ? dOthResSp
+      : (b.isSavings && !b.system) ? (dCustomSavTot[normD(b.category)] || 0)
+      : (dCatTotN[normD(b.category)] || 0);
+
     const sortedBList = [...a.bList].sort((x, y) => {
-      const px = x.eff > 0 ? (a.catTot[x.category] || 0) / x.eff : 0;
-      const py = y.eff > 0 ? (a.catTot[y.category] || 0) / y.eff : 0;
+      const px = x.eff > 0 ? dSpentOf(x) / x.eff : 0;
+      const py = y.eff > 0 ? dSpentOf(y) / y.eff : 0;
       return py - px;
     });
-    const dashBgtCats = new Set(a.bList.map(b => b.category));
-    const dashUnbgtEntries = Object.entries(a.catTot).filter(([c, v]) => !dashBgtCats.has(c) && v > 0);
+    const dashBgtCatsN = new Set(a.bList.map(b => normD(b.category)));
+    const dashUnbgtEntries = Object.entries(a.catTot).filter(([c, v]) => !dashBgtCatsN.has(normD(c)) && v > 0);
     const dashUnbgtTot = dashUnbgtEntries.reduce((s, [, v]) => s + v, 0);
     const dashUnbgtHtml = dashUnbgtTot > 0 ? `<div class="cb-row" style="background:var(--amber-soft);border:1px dashed var(--amber-border)" onclick="event.stopPropagation();Router.go('transactions',{type:'Expense'})">
       <div class="cb-top" style="margin-bottom:0">
@@ -1562,9 +1590,11 @@ const Views = {
         <span class="cb-right tnum"><strong style="color:var(--amber)">${UI.mask(UI.inr(dashUnbgtTot))}</strong></span>
       </div>
     </div>` : '';
-    el('dash-bvc').innerHTML = (sortedBList.length ? sortedBList.map(b => {
-      const sp = a.catTot[b.category] || 0, pct = b.eff > 0 ? Math.round(sp / b.eff * 100) : (sp > 0 ? 100 : 0);
-      const col = pct > 100 ? 'var(--rose)' : pct >= 80 ? 'var(--amber)' : 'var(--accent)';
+    const bvcEl = el('dash-bvc');
+    if (bvcEl) bvcEl.classList.toggle('scrollable', sortedBList.length > 9);
+    bvcEl.innerHTML = (sortedBList.length ? sortedBList.map(b => {
+      const sp = dSpentOf(b), pct = b.eff > 0 ? Math.round(sp / b.eff * 100) : (sp > 0 ? 100 : 0);
+      const col = b.isSavings ? (b.isReserve ? 'var(--amber)' : 'var(--teal)') : (pct > 100 ? 'var(--rose)' : pct >= 80 ? 'var(--amber)' : 'var(--accent)');
       return `<div class="cb-row" onclick="event.stopPropagation();Router.go('transactions',{cat:${escJs(b.category)}})">
         <div class="cb-top">
           <span class="cb-left">${UI.catBadge(b.category)}<span>${esc(b.category)}</span></span>
@@ -1574,7 +1604,7 @@ const Views = {
       </div>`;
     }).join('') : '<div class="empty"><p>No budgets configured yet.</p><button class="btn btn-primary btn-sm" onclick="Router.go(\'budget\')">Set Budgets</button></div>') + dashUnbgtHtml;
 
-    // Row 4: Activity List (Recent 5 / Top 5 toggle — strictly excludes Savings, Investments, Transfers, Bridges & Reserves!)
+    // Row 4: Activity List (STRICTLY Category, SubCategory & Amount only!)
     const expsAll = a.tx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve && !t.isBridge && !['Savings','Investments','Reserve','Reserves','Transfer','Income'].includes(t.category));
     const actList = this.actMode === 'top'
       ? [...expsAll].sort((x, y) => y.amount - x.amount).slice(0, 5)
@@ -1586,7 +1616,6 @@ const Views = {
         ${UI.catBadge(t.category)}
         <div class="tl-main">
           <div class="tl-title">${esc(t.category)}${t.subCategory ? `<span class="sub-inline"> · ${esc(t.subCategory)}</span>` : ''}</div>
-          <div class="tl-meta">${DateUtil.pretty(t.date)} · ${esc(t.via)}${t.note ? ' · ' + esc(t.note.slice(0, 22)) : ''}</div>
         </div>
         <span class="tl-amt tnum">-${UI.mask(UI.inr(t.amount))}</span>
       </li>`).join('') : '<div class="empty"><p>No expenses in this cycle yet.</p><button class="btn btn-ghost btn-sm" onclick="Modals.openTxn()">+ Log Expense</button></div>';
@@ -1602,11 +1631,10 @@ const Views = {
       el('dash-cat-leg').innerHTML = cats.length
         ? cats.map(([c, v], idx) => {
             const pct = catSum > 0 ? Math.round(v / catSum * 100) : 0;
-            return `<div class="dl-row" onclick="event.stopPropagation();Router.go('transactions',{cat:${escJs(c)}})">
+            return `<div class="dl-row" title="${esc(c)}: ${UI.mask(UI.inr(v))}" onclick="event.stopPropagation();Router.go('transactions',{cat:${escJs(c)}})">
               <span class="dl-dot" style="background:${PALETTE[idx % PALETTE.length]}"></span>
-              <span class="dl-nm" title="${esc(c)}">${esc(c)}</span>
+              <span class="dl-nm">${esc(c)}</span>
               <span class="dl-pct">${pct}%</span>
-              <span class="dl-amt tnum">${UI.mask(UI.inr(v))}</span>
             </div>`;
           }).join('')
         : '<div class="card-sub">Log expenses to see breakdown</div>';
@@ -2069,17 +2097,52 @@ const Views = {
       </div>
     </div>` : '');
 
+    // 3-Month Trend vs Budget (for forward budgeting: Budget Limit vs Actual Spend incl. Reserves vs Wealth Savings)
     const bc = UI.brandColors();
+    const tMonths = [];
+    for (let k = 2; k >= 0; k--) {
+      let ty = Store.year, tm = Store.month - k;
+      while (tm < 0) { tm += 12; ty--; }
+      const mtx = Ledger.cycleTxns(ty, tm);
+      const mExp = mtx.filter(t => (t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve) || (t.type === 'Savings' && Ledger.isReserveTxn(t))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const mSav = mtx.filter(t => t.type === 'Savings' && !Ledger.isReserveTxn(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const mBgtList = Ledger.effectiveBudgets(ty, tm);
+      const mCap = Number(Store.data.settings.monthlyBudgetCap) || 0;
+      const mBgt = mCap > 0 ? mCap : mBgtList.reduce((s, b) => s + b.eff, 0);
+      tMonths.push({ ty, tm, lbl: `${MSH[tm]} '${String(ty).slice(-2)}`, exp: Math.round(mExp), sav: Math.round(mSav), bgt: Math.round(mBgt), hasData: mtx.length > 0 });
+    }
+    const activeMs = tMonths.filter(x => x.hasData);
+    const avgExp = activeMs.length ? Math.round(activeMs.reduce((s, x) => s + x.exp, 0) / activeMs.length) : 0;
+    const avgSav = activeMs.length ? Math.round(activeMs.reduce((s, x) => s + x.sav, 0) / activeMs.length) : 0;
+    if (el('bgt-trend-sub')) {
+      el('bgt-trend-sub').textContent = activeMs.length
+        ? `Avg spend ${UI.mask(UI.inr(avgExp))} · Avg saved ${UI.mask(UI.inr(avgSav))} (${activeMs.length} mo) — click bar to switch`
+        : 'Log transactions across cycles to tune future budgets';
+    }
     UI.chart('ch-bgt', {
       type: 'bar',
       data: {
-        labels: sortedList.map(b => b.category),
+        labels: tMonths.map(x => x.lbl),
         datasets: [
-          { label:'Allocated', data:sortedList.map(b => b.eff), backgroundColor: bc.accent + '33', borderRadius:4 },
-          { label:'Actual', data:sortedList.map(b => spentOf(b)), backgroundColor:sortedList.map(b => b.isSavings ? (spentOf(b) >= b.eff ? bc.emerald : '#0d9488') : (spentOf(b) > b.eff ? bc.rose : bc.accent)), borderRadius:4 }
+          { label:'Budget Limit', data:tMonths.map(x => x.bgt), backgroundColor: bc.accent + '2b', borderColor: bc.accent + '88', borderWidth: 1.5, borderRadius:6 },
+          { label:'Expense & Reserves', data:tMonths.map(x => x.exp), backgroundColor:tMonths.map(x => x.bgt > 0 && x.exp > x.bgt ? bc.rose : bc.accent), borderRadius:6 },
+          { label:'Savings & Invest', data:tMonths.map(x => x.sav), backgroundColor:'#0d9488', borderRadius:6 }
         ]
       },
-      options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, scales:{ x:{beginAtZero:true}, y:{grid:{display:false}} } }
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        onClick: (_, elems) => {
+          if (elems && elems.length && tMonths[elems[0].index]) {
+            const pick = tMonths[elems[0].index];
+            Store.year = pick.ty; Store.month = pick.tm;
+            if (el('yearSel')) el('yearSel').value = Store.year;
+            if (el('monthSel')) el('monthSel').value = Store.month;
+            App.render();
+          }
+        },
+        plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, padding:10, font:{size:11} } } },
+        scales:{ y:{ beginAtZero:true }, x:{ grid:{ display:false } } }
+      }
     });
 
     const ann = Store.data.events.reduce((s, e) => s + e.amount, 0);
@@ -2151,7 +2214,9 @@ const Views = {
       </div>`;
 
     const py = Store.month === 0 ? Store.year - 1 : Store.year, pm = Store.month === 0 ? 11 : Store.month - 1;
-    const pTot = {}; Ledger.cycleTxns(py, pm).filter(t=>t.type==='Expense' && t.category!=='Reconciliation').forEach(t => pTot[t.category] = (pTot[t.category]||0) + t.amount);
+    const pTot = {};
+    Ledger.cycleTxns(py, pm).filter(t => (t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve) || (t.type === 'Savings' && Ledger.isReserveTxn(t)))
+      .forEach(t => pTot[t.category] = (pTot[t.category] || 0) + t.amount);
     const cats = [...new Set([...Object.keys(a.catTot), ...Object.keys(pTot)])];
     el('an-mom').innerHTML = cats.length ? `<table><thead><tr><th>Category</th><th class="num">${MSH[pm]}</th><th class="num">${MSH[Store.month]}</th><th class="num">Variance</th></tr></thead><tbody>` +
       cats.map(c => {
@@ -2174,10 +2239,26 @@ const Views = {
     const totLoan = Store.data.loans.reduce((s, l) => s + Ledger.loanStats(l).remPayable, 0);
     const ytdSav = Store.data.transactions.filter(t => t.type === 'Savings' && !Ledger.isReserveTxn(t) && t.date.startsWith(String(Store.year))).reduce((s, t) => s + t.amount, 0);
     const pendingReimb = Store.data.transactions.filter(t => t.reimbursable && t.type === 'Expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    // Emergency Fund Runway (Emergency account if present, else total liquid bank/cash vs 3-mo avg expense)
+    const emAcc = Store.data.accounts.find(a => /emerg/i.test(a.name || a.id));
+    const emBal = emAcc ? Math.max(0, bank[emAcc.id] || 0) : Math.max(0, totBank);
+    const moExps = [];
+    for (let k = 0; k < 3; k++) {
+      let ry = Store.year, rm = Store.month - k;
+      while (rm < 0) { rm += 12; ry--; }
+      const rtx = Ledger.cycleTxns(ry, rm);
+      if (!rtx.length) continue;
+      moExps.push(rtx.filter(t => (t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve) || (t.type === 'Savings' && Ledger.isReserveTxn(t))).reduce((s, t) => s + (Number(t.amount) || 0), 0));
+    }
+    const avgMoExp = moExps.length ? moExps.reduce((s, v) => s + v, 0) / moExps.length : 0;
+    const runwayMo = avgMoExp > 0 ? Math.round(emBal / avgMoExp * 10) / 10 : 0;
+    const runwayTag = avgMoExp > 0
+      ? `<div style="font-size:.69rem;margin-top:3px;color:${runwayMo>=6?'#6ee7b7':runwayMo>=3?'#fde68a':'#fda4af'}">${runwayMo} mo ${emAcc?'emergency ':'cash '}runway (goal 6 mo)</div>`
+      : '';
 
     el('acc-wealth').innerHTML = `
       <div class="wb-main"><div class="l">Net Liquid Worth (Banks − CC)</div><div class="v tnum">${UI.mask(UI.inr(totBank - totCC))}</div>${pendingReimb > 0 ? `<div style="font-size:.72rem;color:#fde68a;margin-top:4px;cursor:pointer;text-decoration:underline" onclick="Router.go('transactions',{type:'Expense'})">+ ${UI.mask(UI.inr(pendingReimb))} pending IOU (view &amp; settle)</div>` : ''}</div>
-      <div class="wb-stat"><div class="l">Total Bank &amp; Cash</div><div class="v tnum" style="color:#6ee7b7">${UI.mask(UI.inr(totBank))}</div></div>
+      <div class="wb-stat"><div class="l">Total Bank &amp; Cash</div><div class="v tnum" style="color:#6ee7b7">${UI.mask(UI.inr(totBank))}</div>${runwayTag}</div>
       <div class="wb-stat"><div class="l">${Store.year} Savings Logged</div><div class="v tnum" style="color:#7dd3fc">${UI.mask(UI.inr(ytdSav))}</div></div>
       <div class="wb-stat"><div class="l">Total Debt (CC + Loans)</div><div class="v tnum" style="color:#fda4af">${UI.mask(UI.inr(Math.max(0, totCC) + totLoan))}</div></div>`;
 
@@ -3392,6 +3473,31 @@ const Modals = {
       if (a.resSav > 0) html += `<div class="card-sub" style="margin-top:8px">Note: <strong>${UI.mask(UI.inr(a.resSav))}</strong> in Reserves is counted under Expenses (planned future spend).</div>`;
       body.innerHTML = html;
       foot.innerHTML = `<button class="btn btn-ghost" onclick="Modals.close('m-drill');Router.go('transactions',{type:'Savings'})">View in Transactions</button><button class="btn btn-primary" onclick="Modals.close('m-drill');Modals.openTxn(null,'Savings')">+ Add Savings</button>`;
+    } else if (kind === 'close') {
+      const dues = Ledger.cycleDues(Store.year, Store.month);
+      const pendingGmail = (Store.data.pendingGmail || []).length;
+      const swept = Ledger.sweepSurplus(Store.year, Store.month);
+      const okBadge = '<span class="tag t-ok">Clear</span>';
+      el('dr-title').textContent = 'Month-End Close Cycle';
+      el('dr-sub').textContent = `${DateUtil.pretty(start)} – ${DateUtil.pretty(end)} · 4-step wrap-up checklist`;
+      body.innerHTML = `
+        <div class="dr-row">
+          <div class="dr-row-l"><div class="dr-row-t">1. Dated Dues (CC · EMI · RD)</div><div class="dr-row-s">${dues.dueCount ? `${dues.dueCount} pending (${UI.mask(UI.inr(dues.totalDues))})` : 'All dated dues settled'}</div></div>
+          <div class="dr-row-r">${dues.dueCount ? `<button class="btn btn-primary btn-xs" onclick="Modals.openDrill('dues')">Review</button>` : okBadge}</div>
+        </div>
+        <div class="dr-row">
+          <div class="dr-row-l"><div class="dr-row-t">2. Gmail Review Inbox</div><div class="dr-row-s">${pendingGmail ? `${pendingGmail} alert(s) waiting for verification` : 'No pending Gmail alerts'}</div></div>
+          <div class="dr-row-r">${pendingGmail ? `<button class="btn btn-primary btn-xs" onclick="Modals.close('m-drill');Modals.openReviewInbox()">Review</button>` : okBadge}</div>
+        </div>
+        <div class="dr-row">
+          <div class="dr-row-l"><div class="dr-row-t">3. Leftover Sweep to Savings</div><div class="dr-row-s">${swept > 0 ? `<strong>${UI.mask(UI.inr(swept))}</strong> unused from sweep-rule categories` : 'No sweep leftover available yet'}</div></div>
+          <div class="dr-row-r">${swept > 0 ? `<button class="btn btn-primary btn-xs" onclick="Actions.transferSweptSurplus();Modals.openDrill('close')">Move to Savings</button>` : okBadge}</div>
+        </div>
+        <div class="dr-row">
+          <div class="dr-row-l"><div class="dr-row-t">4. Match Real Bank Balances</div><div class="dr-row-s">Verify opening &amp; live balances match your bank app</div></div>
+          <div class="dr-row-r"><button class="btn btn-ghost btn-xs" onclick="Modals.close('m-drill');Router.go('accounts')">Accounts &rarr;</button></div>
+        </div>`;
+      foot.innerHTML = `<button class="btn btn-ghost" onclick="Modals.close('m-drill');Router.go('analytics')">View Analytics</button><button class="btn btn-primary" onclick="Modals.close('m-drill')">Done</button>`;
     } else {
       const upFix = Ledger.upcomingFixedTotal(Store.year, Store.month);
       const avail = a.inc - a.totExp - a.sav - upFix;
@@ -3408,6 +3514,94 @@ const Modals = {
       foot.innerHTML = `<button class="btn btn-ghost" onclick="Modals.close('m-drill');Router.go('budget')">Budget Page</button><button class="btn btn-primary" onclick="Modals.close('m-drill')">Done</button>`;
     }
     this.open('m-drill');
+  },
+  _lastReportMeta: null,
+  openReport() {
+    const sel = el('rpt-period') ? el('rpt-period').value : 'year';
+    const y = Store.year;
+    const qMap = { year: { lbl: `Full Year ${y}`, ms: [0,1,2,3,4,5,6,7,8,9,10,11] }, q1: { lbl: `Q1 ${y} (Jan–Mar)`, ms: [0,1,2] }, q2: { lbl: `Q2 ${y} (Apr–Jun)`, ms: [3,4,5] }, q3: { lbl: `Q3 ${y} (Jul–Sep)`, ms: [6,7,8] }, q4: { lbl: `Q4 ${y} (Oct–Dec)`, ms: [9,10,11] } };
+    const cfg = qMap[sel] || qMap.year;
+    let totInc = 0, totExp = 0, totSav = 0, totRes = 0;
+    const catMap = {}, moRows = [];
+    cfg.ms.forEach(m => {
+      const mtx = Ledger.cycleTxns(y, m);
+      const inc = mtx.filter(t => t.type === 'Income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const resTx = mtx.filter(t => t.type === 'Savings' && Ledger.isReserveTxn(t));
+      const savTx = mtx.filter(t => t.type === 'Savings' && !Ledger.isReserveTxn(t));
+      const expTx = mtx.filter(t => t.type === 'Expense' && t.category !== 'Reconciliation' && !t.fromReserve);
+      const res = resTx.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const sav = savTx.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const exp = expTx.reduce((s, t) => s + (Number(t.amount) || 0), 0) + res;
+      totInc += inc; totExp += exp; totSav += sav; totRes += res;
+      expTx.forEach(t => { const k = String(t.category || 'Other').trim(); catMap[k] = (catMap[k] || 0) + (Number(t.amount) || 0); });
+      if (res > 0) catMap['Reserves'] = (catMap['Reserves'] || 0) + res;
+      if (mtx.length || sel !== 'year') {
+        const net = inc - exp - sav;
+        const rate = inc > 0 ? Math.round(sav / inc * 100) : 0;
+        moRows.push({ lbl: `${MSH[m]} ${y}`, inc, exp, sav, net, rate });
+      }
+    });
+    const savRate = totInc > 0 ? Math.round(totSav / totInc * 100) : 0;
+    const topCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const { bank, cc } = Ledger.balancesUpTo(DateUtil.today());
+    const totBank = Object.values(bank).reduce((s, v) => s + v, 0);
+    const totCC = Object.values(cc).reduce((s, v) => s + v, 0);
+    const totLoan = Store.data.loans.reduce((s, l) => s + Ledger.loanStats(l).remPayable, 0);
+    const emAcc = Store.data.accounts.find(a => /emerg/i.test(a.name || a.id));
+    const emBal = emAcc ? Math.max(0, bank[emAcc.id] || 0) : Math.max(0, totBank);
+    const activeMs = Math.max(1, moRows.filter(r => r.inc > 0 || r.exp > 0 || r.sav > 0).length);
+    const runway = (totExp / activeMs) > 0 ? (emBal / (totExp / activeMs)).toFixed(1) : '—';
+    const userName = (Store.data.settings && Store.data.settings.userName) || 'Personal Portfolio';
+    const genOn = DateUtil.pretty(DateUtil.today());
+    const fmtR = v => UI.inr(Math.round(v));
+
+    this._lastReportMeta = { file: `PaisaPal_Report_${y}_${sel.toUpperCase()}.html`, title: `PaisaPal — ${cfg.lbl}` };
+    el('rp-title').textContent = `Consolidated Report · ${cfg.lbl}`;
+    el('rp-sub').textContent = `${userName} · One-page A4 executive summary`;
+    el('rp-sheet').innerHTML = `
+      <div class="rp-top">
+        <div>
+          <div class="rp-brand">PaisaPal &middot; Executive Financial Report</div>
+          <div style="font-size:.82rem;color:#334155;font-weight:600;margin-top:2px">${esc(cfg.lbl)}</div>
+        </div>
+        <div class="rp-meta"><strong>${esc(userName)}</strong><br>Generated: ${genOn}${Store.userEmail ? '<br>' + esc(Store.userEmail) : ''}</div>
+      </div>
+      <div class="rp-kpis">
+        <div class="rp-kpi"><div class="l">Total Income</div><div class="v" style="color:#047857">${fmtR(totInc)}</div></div>
+        <div class="rp-kpi"><div class="l">Expense &amp; Reserves</div><div class="v" style="color:#b91c1c">${fmtR(totExp)}</div></div>
+        <div class="rp-kpi"><div class="l">Savings &amp; Invest</div><div class="v" style="color:#0d9488">${fmtR(totSav)}</div></div>
+        <div class="rp-kpi"><div class="l">Savings Rate</div><div class="v" style="color:${savRate>=20?'#047857':'#b45309'}">${savRate}%</div></div>
+      </div>
+      <div class="rp-grid">
+        <div>
+          <div class="rp-sec-t">Cycle-by-Cycle Summary</div>
+          <table class="rp-tbl">
+            <thead><tr><th>Cycle</th><th class="num">Income</th><th class="num">Expense</th><th class="num">Savings</th><th class="num">Net</th><th class="num">Rate</th></tr></thead>
+            <tbody>${moRows.length ? moRows.map(r => `<tr><td>${esc(r.lbl)}</td><td class="num">${fmtR(r.inc)}</td><td class="num">${fmtR(r.exp)}</td><td class="num">${fmtR(r.sav)}</td><td class="num" style="color:${r.net>=0?'#047857':'#b91c1c'}">${r.net>=0?'+':''}${fmtR(r.net)}</td><td class="num">${r.rate}%</td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:12px">No transactions in this period</td></tr>'}</tbody>
+          </table>
+        </div>
+        <div>
+          <div class="rp-sec-t">Top Spending Categories</div>
+          ${topCats.length ? topCats.map(([c, v]) => {
+            const pct = totExp > 0 ? Math.round(v / totExp * 100) : 0;
+            return `<div class="rp-bar-row"><span style="width:104px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600">${esc(c)}</span><div class="rp-bar-track"><div class="rp-bar-fill" style="width:${Math.min(100,pct)}%"></div></div><span style="width:68px;text-align:right;font-weight:700">${fmtR(v)}</span><span style="width:30px;text-align:right;color:#64748b">${pct}%</span></div>`;
+          }).join('') : '<div style="font-size:.72rem;color:#64748b">No expense data</div>'}
+          <div class="rp-sec-t" style="margin-top:12px">Balance Sheet Snapshot (Today)</div>
+          <table class="rp-tbl">
+            <tbody>
+              <tr><td>Total Banks &amp; Cash</td><td class="num"><strong>${fmtR(totBank)}</strong></td></tr>
+              <tr><td>Total Debt (CC + Loans)</td><td class="num" style="color:#b91c1c"><strong>${fmtR(Math.max(0, totCC) + totLoan)}</strong></td></tr>
+              <tr><td>Net Liquid Worth (Banks − CC)</td><td class="num" style="color:#0f4c3a"><strong>${fmtR(totBank - totCC)}</strong></td></tr>
+              <tr><td>${emAcc ? esc(emAcc.name) : 'Cash'} Runway</td><td class="num"><strong>${runway} mo</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="rp-foot">
+        <span>Active Loans: ${Store.data.loans.filter(l => Ledger.loanStats(l).remMonths > 0).length} &middot; Active RDs: ${Store.data.rds.filter(r => Ledger.rdStats(r).remMonths > 0).length} &middot; Reserves Included in Expense: ${fmtR(totRes)}</span>
+        <span>PaisaPal &middot; Private Drive Ledger</span>
+      </div>`;
+    this.open('m-report');
   },
   openCsvImport() {
     const vias = [...Store.data.accounts.map(a => a.id), ...Store.data.creditCards.map(c => c.name)];
@@ -4452,7 +4646,7 @@ const AutoChat = {
       ${emis.map((e, i) => `<div class="ag-emi-row">
         <input type="text" placeholder="Loan ${i + 1}" value="${esc(e.name)}" oninput="AutoChat.data.emis[${i}].name=this.value">
         <input type="number" min="0" placeholder="₹ / mo" value="${e.emi || ''}" oninput="AutoChat.data.emis[${i}].emi=parseFloat(this.value)||0">
-        <input type="number" min="1" max="28" placeholder="Day" value="${e.dueDay || ''}" oninput="AutoChat.data.emis[${i}].dueDay=parseInt(this.value)||0">
+        <input type="number" min="1" max="31" placeholder="Day" value="${e.dueDay || ''}" oninput="AutoChat.data.emis[${i}].dueDay=parseInt(this.value)||0">
         <input type="number" min="1" max="360" placeholder="Mos" value="${e.tenure || ''}" oninput="AutoChat.data.emis[${i}].tenure=parseInt(this.value)||0">
         <button type="button" class="act-btn del" onclick="AutoChat.data.emis.splice(${i},1);AutoChat.renderEmisCard()">&times;</button>
       </div>`).join('') || '<div class="card-sub">Tap <strong>+ Add EMI</strong> to add loans (Home, Car, Personal, Bike, etc.).</div>'}
@@ -4469,7 +4663,7 @@ const AutoChat = {
     const valid = this.data.emis.filter(e => (Number(e.emi) || 0) > 0).map((e, i) => ({
       name: (e.name || '').trim() || `Loan ${i + 1}`,
       emi: Math.round(Number(e.emi)),
-      dueDay: Math.min(28, Math.max(1, Number(e.dueDay) || 10)),
+      dueDay: Math.min(31, Math.max(1, Number(e.dueDay) || 10)),
       tenure: Math.max(1, Number(e.tenure) || 12)
     }));
     this.data.emis = valid;
@@ -5715,7 +5909,7 @@ const Actions = {
       const existing = Store.data.loans.find(l => l.name.toLowerCase() === em.name.toLowerCase());
       if (existing) {
         existing.emi = Number(em.emi) || existing.emi;
-        existing.dueDay = Math.min(28, Math.max(1, Number(em.dueDay) || existing.dueDay));
+        existing.dueDay = Math.min(31, Math.max(1, Number(em.dueDay) || existing.dueDay));
         loansUpdated++;
       } else {
         Store.data.loans.push({
@@ -5725,7 +5919,7 @@ const Actions = {
           emi: Number(em.emi) || 0,
           tenure: Math.max(1, Number(em.tenure) || 12),
           basePaid: 0,
-          dueDay: Math.min(28, Math.max(1, Number(em.dueDay) || 10)),
+          dueDay: Math.min(31, Math.max(1, Number(em.dueDay) || 10)),
           via
         });
         loansAdded++;
@@ -5996,6 +6190,20 @@ const Actions = {
     const hdr = ['ID,Date,Type,Category,SubCategory,From,To,Amount,Note,GmailMsgId', 'T_SAMPLE,2026-12-07,Income,Income,Salary,HDFC SB,,95000,Monthly Salary,'];
     downloadBlob(new Blob([hdr.join('\n')], { type:'text/csv;charset=utf-8' }), 'PaisaPal_Starter_Template.csv');
     UI.toast('Starter template downloaded');
+  },
+  printReport() { window.print(); },
+  downloadReportHTML() {
+    const sheet = el('rp-sheet');
+    if (!sheet) return;
+    const meta = Modals._lastReportMeta || { file: 'PaisaPal_Report.html', title: 'PaisaPal Report' };
+    const doc = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)}</title><style>body{margin:0;padding:18px;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;color:#0f172a}.rp-sheet{max-width:780px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:22px 24px}.rp-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:12px;border-bottom:2px solid #0f4c3a;margin-bottom:14px}.rp-brand{font-size:1.15rem;font-weight:800;color:#0f4c3a}.rp-meta{font-size:.72rem;color:#64748b;text-align:right;line-height:1.45}.rp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.rp-kpi{padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0}.rp-kpi .l{font-size:.62rem;font-weight:700;text-transform:uppercase;color:#64748b}.rp-kpi .v{font-size:1.05rem;font-weight:800;margin-top:3px}.rp-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-bottom:12px}.rp-sec-t{font-size:.68rem;font-weight:800;text-transform:uppercase;color:#0f4c3a;margin:0 0 7px}.rp-tbl{width:100%;border-collapse:collapse;font-size:.72rem}.rp-tbl th,.rp-tbl td{padding:5px 6px;border-bottom:1px solid #e2e8f0;text-align:left}.rp-tbl th{background:#f1f5f9;font-size:.66rem;text-transform:uppercase}.rp-tbl .num{text-align:right}.rp-bar-row{display:flex;align-items:center;gap:8px;font-size:.72rem;margin-bottom:5px}.rp-bar-track{flex:1;height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden}.rp-bar-fill{height:100%;background:#0f4c3a;border-radius:99px}.rp-foot{display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid #e2e8f0;font-size:.66rem;color:#64748b}.pr-btn{display:block;margin:0 auto 12px;padding:8px 18px;border:none;border-radius:99px;background:#0f4c3a;color:#fff;font-weight:700;cursor:pointer}@media print{body{background:#fff;padding:0}.rp-sheet{border:none;max-width:100%;padding:12mm}.pr-btn{display:none}@page{size:A4 portrait;margin:0}}</style></head><body><button class="pr-btn" onclick="window.print()">Print / Save PDF</button><div class="rp-sheet">${sheet.innerHTML}</div></body></html>`;
+    const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = meta.file;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    UI.toast('Report downloaded — open to print or save as PDF');
   },
   exportCSV() {
     const scopeEl = el('f-scope');
@@ -6626,7 +6834,7 @@ const App = {
   render() {
     Views[Router.current]();
   },
-  APP_BUILD_VER: '55',
+  APP_BUILD_VER: '58',
   checkForUpdate(manual = false) {
     if (typeof fetch !== 'function') return;
     fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })

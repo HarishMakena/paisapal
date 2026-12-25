@@ -110,7 +110,14 @@
     if (!state.accessToken) throw new Error('Not signed in to Google.');
     const headers = Object.assign({ Authorization: 'Bearer ' + state.accessToken }, opts.headers || {});
     if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-    const res = await fetch(url, Object.assign({}, opts, { headers }));
+    const retryStatuses = new Set([429, 502, 503, 504]);
+    const delays = [600, 1400, 2800];
+    let res = null;
+    for (let attempt = 0; attempt <= delays.length; attempt++) {
+      res = await fetch(url, Object.assign({}, opts, { headers }));
+      if (!retryStatuses.has(res.status) || attempt === delays.length) break;
+      await new Promise(r => setTimeout(r, delays[attempt]));
+    }
     if (res.status === 401) {
       state.accessToken = '';
       state.tokenExp = 0;
@@ -834,9 +841,12 @@
         if (matchedRD) rdLoggedRecords.push({ date: dt, rdId: matchedRD.id, sub: String(matchedRD.name || '').toLowerCase(), amt: Math.round(amount) });
         txn = {
           id: 'T_GM_' + ts + '_' + added, date: dt, ts, time: tm,
-          type: 'Savings', category: 'Savings', subCategory: matchedRD ? matchedRD.name : ((ruleHit && ruleHit.sub) || 'RD / Savings'),
+          type: 'Savings',
+          category: (matchedRD && matchedRD.isReserve) ? 'Reserve' : 'Savings',
+          subCategory: matchedRD ? matchedRD.name : ((ruleHit && ruleHit.sub) || 'RD / Savings'),
           via: bankName, to: matchedRD ? (matchedRD.to || '') : '', amount,
           note: 'Gmail Savings: ' + subject.slice(0, 50), subject: subject.slice(0, 90),
+          isReserve: !!(matchedRD && matchedRD.isReserve),
           loanId: '', rdId: matchedRD ? matchedRD.id : '', gmailMsgId: msgId,
           confidence: matchedRD ? 'high' : 'medium', reason: matchedRD ? 'Matched RD amount' : 'Savings keyword'
         };
